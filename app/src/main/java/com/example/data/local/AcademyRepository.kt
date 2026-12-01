@@ -133,7 +133,7 @@ class AcademyRepository(private val dao: AcademyDao) {
         fun Cadet.toEntity() = CadetEntity(
             id, firstName, lastName, skinTone.name, faceSeed, hometown, classYear.name, company.name,
             leadership, tactics, academics, fitness, discipline, morale, fatigue, potential, demerits, onProbation, lastMentoredTurn,
-            encodeAwards(awards), cleanTerms, specialty?.name, declared?.name, specialtyOverdue
+            encodeAwards(awards), cleanTerms, specialty?.name, declared?.name, specialtyOverdue, counseledTurn
         )
 
         fun CadetEntity.toModel() = Cadet(
@@ -147,7 +147,8 @@ class AcademyRepository(private val dao: AcademyDao) {
             awards = decodeAwards(awardsCsv), cleanTerms = cleanTerms,
             specialty = Specialty.entries.firstOrNull { it.name == specialtyName },
             declared = Specialty.entries.firstOrNull { it.name == declaredName },
-            specialtyOverdue = specialtyOverdue
+            specialtyOverdue = specialtyOverdue,
+            counseledTurn = counseledTurn
         )
 
         fun Alumnus.toEntity() = AlumnusEntity(id, name, gradYear, overall, specialty.name, classRank, honors)

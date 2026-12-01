@@ -68,7 +68,8 @@ fun CorpsScreen(
     onApprove: (String) -> Unit = {},
     onDeny: (String) -> Unit = {},
     onAssign: (String, com.example.domain.model.Specialty) -> Unit = { _, _ -> },
-    onSeparate: (String) -> Unit = {}
+    onSeparate: (String) -> Unit = {},
+    onCounsel: (String, com.example.domain.model.Specialty) -> Unit = { _, _ -> }
 ) {
     var filter by rememberSaveable { mutableStateOf<ClassYear?>(null) }
     var sort by rememberSaveable { mutableStateOf(SortBy.OVERALL) }
@@ -99,7 +100,7 @@ fun CorpsScreen(
             }
         }
         if (com.example.domain.SpecialtyRules.pending(game).isNotEmpty() || com.example.domain.SpecialtyRules.overdue(game).isNotEmpty()) item {
-            SpecialtyDesk(game, onApprove, onDeny, onAssign, onSeparate)
+            SpecialtyDesk(game, onApprove, onDeny, onAssign, onSeparate, onCounsel)
         }
         item {
             StoneCard(title = "Corps Leadership") {
@@ -329,8 +330,10 @@ private fun SpecialtyDesk(
     onApprove: (String) -> Unit,
     onDeny: (String) -> Unit,
     onAssign: (String, com.example.domain.model.Specialty) -> Unit,
-    onSeparate: (String) -> Unit
+    onSeparate: (String) -> Unit,
+    onCounsel: (String, com.example.domain.model.Specialty) -> Unit
 ) {
+    var talking by remember { mutableStateOf<Cadet?>(null) }
     val extra = LocalAcademyColors.current
     val pending = com.example.domain.SpecialtyRules.pending(game)
     val overdue = com.example.domain.SpecialtyRules.overdue(game)
@@ -351,9 +354,13 @@ private fun SpecialtyDesk(
                         style = MaterialTheme.typography.labelSmall, color = if (fit) extra.positive else extra.warning)
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val talkedThisWeek = c.counseledTurn == game.academy.turn
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 androidx.compose.material3.FilledTonalButton(onClick = { onApprove(c.id) }) { Text("Approve") }
                 OutlinedButton(onClick = { onDeny(c.id) }) { Text("Deny") }
+                TextButton(onClick = { talking = c }, enabled = !talkedThisWeek && game.academy.mentorshipsLeft > 0) {
+                    Text(if (talkedThisWeek) "Talked this week" else "Talk with him")
+                }
             }
         }
         if (overdue.isNotEmpty()) SectionLabel("Past the deadline")
@@ -374,6 +381,32 @@ private fun SpecialtyDesk(
                 TextButton(onClick = { separating = c }) { Text("Separate", color = extra.negative) }
             }
         }
+    }
+    talking?.let { c ->
+        val asked = c.declared
+        AlertDialog(
+            onDismissRequest = { talking = null },
+            title = { Text("Talk with ${c.formalName}") },
+            text = {
+                Column {
+                    Text("He requests ${asked?.title}. Steer him toward another specialty? This uses one of this week's mentoring sessions (${game.academy.mentorshipsLeft} left).",
+                        style = MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.height(8.dp))
+                    com.example.domain.model.Specialty.entries.filter { it != asked }.sortedByDescending { it.fit(c) }.forEach { sp ->
+                        val chance = (com.example.domain.SpecialtyRules.persuadeChance(c, sp) * 100).roundToInt()
+                        TextButton(onClick = { onCounsel(c.id, sp); talking = null }, modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.weight(1f)) {
+                                Text(sp.title, style = MaterialTheme.typography.bodyMedium)
+                                Text(if (sp == c.bestSpecialty) "His best fit" else "Fit ${sp.fit(c).roundToInt()} vs ${asked?.fit(c)?.roundToInt()} for his choice",
+                                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Text("$chance%", style = MonoStyle, color = if (chance >= 50) extra.positive else extra.warning)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { talking = null }) { Text("Not now") } }
+        )
     }
     choosing?.let { c ->
         AlertDialog(

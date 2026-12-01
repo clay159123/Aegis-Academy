@@ -39,6 +39,7 @@ object AcademyActions {
     fun denySpecialty(state: GameState, id: String) = SpecialtyRules.deny(state, id)
     fun assignSpecialty(state: GameState, id: String, sp: com.example.domain.model.Specialty) = SpecialtyRules.assign(state, id, sp)
     fun separate(state: GameState, id: String) = SpecialtyRules.separate(state, id)
+    fun counsel(state: GameState, id: String, toward: com.example.domain.model.Specialty) = SpecialtyRules.counsel(state, id, toward)
 
     // ---- Testing grants (testing mode only) ----
     const val GRANT_TREASURY = 10_000

@@ -98,7 +98,9 @@ data class Cadet(
     /** A declaration awaiting the Superintendent's approval. */
     val declared: Specialty? = null,
     /** Still undeclared at the end of Yearling year: on the Superintendent's desk. */
-    val specialtyOverdue: Boolean = false
+    val specialtyOverdue: Boolean = false,
+    /** Week (turn) the Superintendent last talked with him about his declaration. */
+    val counseledTurn: Int = -1
 ) {
     fun holds(a: Award) = (awards[a] ?: 0) > 0
     val awardCount: Int get() = awards.values.count { it > 0 }

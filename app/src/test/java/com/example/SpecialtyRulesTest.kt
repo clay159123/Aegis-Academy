@@ -73,3 +73,42 @@ class SpecialtyRulesTest {
         assertEquals(c, back)
     }
 }
+
+class CounselTest {
+    private fun pendingMismatch(): Pair<com.example.domain.model.GameState, com.example.domain.model.Cadet> {
+        val s0 = StarterAcademy.create(4)
+        val c0 = s0.cadets.first { it.specialty == null }
+        val worst = Specialty.entries.minBy { it.fit(c0) }
+        val c = c0.copy(declared = worst, morale = 70.0)
+        return s0.copy(cadets = s0.cadets.map { if (it.id == c.id) c else it }) to c
+    }
+
+    @Test fun `a talk uses a mentoring session and can only happen once a week`() {
+        val (s, c) = pendingMismatch()
+        val r = AcademyActions.counsel(s, c.id, c.bestSpecialty) as Outcome.Ok
+        assertEquals(s.academy.mentorshipsLeft - 1, r.state.academy.mentorshipsLeft)
+        assertTrue(AcademyActions.counsel(r.state, c.id, c.bestSpecialty) is Outcome.Refused)
+        val after = r.state.cadet(c.id)!!
+        assertTrue(after.declared == c.bestSpecialty || after.declared == c.declared)
+    }
+
+    @Test fun `a stronger case is more persuasive`() {
+        val (_, c) = pendingMismatch()
+        val best = SpecialtyRules.persuadeChance(c, c.bestSpecialty)
+        val others = Specialty.entries.filter { it != c.declared && it != c.bestSpecialty }.map { SpecialtyRules.persuadeChance(c, it) }
+        assertTrue(others.all { best >= it })
+        val unhappy = c.copy(morale = 20.0)
+        assertTrue(SpecialtyRules.persuadeChance(unhappy, c.bestSpecialty) < best)
+    }
+
+    @Test fun `over many cadets some agree and some hold firm`() {
+        val (s, c) = pendingMismatch()
+        var agreed = 0
+        repeat(40) { i ->
+            val st = s.copy(academy = s.academy.copy(rngSeed = i.toLong() * 7919))
+            val r = AcademyActions.counsel(st, c.id, c.bestSpecialty) as Outcome.Ok
+            if (r.state.cadet(c.id)!!.declared == c.bestSpecialty) agreed++
+        }
+        assertTrue("agreed $agreed of 40", agreed in 5..39)
+    }
+}

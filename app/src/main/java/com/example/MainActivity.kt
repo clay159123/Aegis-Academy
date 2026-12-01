@@ -134,7 +134,7 @@ fun AcademyApp(vm: AcademyViewModel) {
             Tab.CAMPUS -> CampusScreen(game, padding, onBuild = vm::build, onRush = vm::rush)
             Tab.ACADEMICS -> AcademicsScreen(game, padding, onSetHours = vm::setHours, onSetRigor = vm::setRigor)
             Tab.CORPS -> CorpsScreen(game, padding, onMentor = vm::mentor, onAppoint = vm::appoint, onVacate = vm::vacate,
-                onApprove = vm::approveSpecialty, onDeny = vm::denySpecialty, onAssign = vm::assignSpecialty, onSeparate = vm::separate)
+                onApprove = vm::approveSpecialty, onDeny = vm::denySpecialty, onAssign = vm::assignSpecialty, onSeparate = vm::separate, onCounsel = vm::counsel)
             Tab.REGALIA -> RegaliaScreen(
                 game, padding, regaliaPage, onPage = { regaliaPage = it },
                 onUniform = vm::setUniform, onConfer = vm::confer, onSettleReview = vm::settleReview

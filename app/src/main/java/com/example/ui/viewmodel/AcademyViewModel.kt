@@ -99,6 +99,7 @@ class AcademyViewModel(app: Application) : AndroidViewModel(app) {
     fun approveSpecialty(id: String) { _ui.value.game?.let { apply(AcademyActions.approveSpecialty(it, id)) } }
     fun denySpecialty(id: String) { _ui.value.game?.let { apply(AcademyActions.denySpecialty(it, id)) } }
     fun assignSpecialty(id: String, sp: com.example.domain.model.Specialty) { _ui.value.game?.let { apply(AcademyActions.assignSpecialty(it, id, sp)) } }
+    fun counsel(id: String, sp: com.example.domain.model.Specialty) { _ui.value.game?.let { apply(AcademyActions.counsel(it, id, sp)) } }
     fun separate(id: String) { _ui.value.game?.let { apply(AcademyActions.separate(it, id)) } }
     fun rush(b: com.example.domain.model.Building) { _ui.value.game?.let { apply(AcademyActions.rush(it, b)) } }
     fun build(b: com.example.domain.model.Building) { _ui.value.game?.let { apply(AcademyActions.build(it, b)) } }

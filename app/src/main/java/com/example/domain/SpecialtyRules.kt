@@ -79,6 +79,41 @@ object SpecialtyRules {
         )
     }
 
+    const val COUNSEL_AGREE_MORALE = 2.0
+    const val COUNSEL_REFUSE_MORALE = 2.0
+
+    /**
+     * Chance a cadet who declared [c.declared] agrees to switch to [toward] after a talk: the worse his own
+     * choice suits him compared with yours, the stronger your case; a content cadet listens more readily.
+     */
+    fun persuadeChance(c: Cadet, toward: Specialty): Double {
+        val asked = c.declared ?: return 0.0
+        if (asked == toward) return 0.0
+        val case = (toward.fit(c) - asked.fit(c)) / 30.0
+        return (0.35 + case + (c.morale - 50) / 200.0).coerceIn(0.1, 0.9)
+    }
+
+    /** Talk with a cadet about his declaration. Uses a mentoring session; once a week per cadet. */
+    fun counsel(state: GameState, id: String, toward: Specialty): AcademyActions.Outcome {
+        val c = state.cadet(id) ?: return AcademyActions.Outcome.Refused("That cadet is no longer at the academy.")
+        val asked = c.declared ?: return AcademyActions.Outcome.Refused("He has no declaration to discuss.")
+        if (toward == asked) return AcademyActions.Outcome.Refused("He already asks for ${asked.title}.")
+        val a = state.academy
+        if (a.mentorshipsLeft <= 0) return AcademyActions.Outcome.Refused("No mentoring sessions left this week.")
+        if (c.counseledTurn == a.turn) return AcademyActions.Outcome.Refused("You've already talked with ${c.formalName} this week.")
+        val roll = Random(a.rngSeed xor id.hashCode().toLong() xor (a.turn.toLong() shl 20)).nextDouble()
+        val agreed = roll < persuadeChance(c, toward)
+        val next = state.update(id) {
+            if (agreed) it.copy(declared = toward, counseledTurn = a.turn, morale = (it.morale + COUNSEL_AGREE_MORALE).coerceAtMost(100.0))
+            else it.copy(counseledTurn = a.turn, morale = (it.morale - COUNSEL_REFUSE_MORALE).coerceAtLeast(0.0))
+        }.let { it.copy(academy = it.academy.copy(mentorshipsLeft = a.mentorshipsLeft - 1)) }
+        return AcademyActions.Outcome.Ok(
+            next,
+            if (agreed) "${c.formalName} took your advice and now requests ${toward.title}."
+            else "${c.formalName} heard you out but holds firm on ${asked.title}."
+        )
+    }
+
     const val SEPARATE_PRESTIGE = 2
 
     /** Separates a cadet who never chose a path. */
