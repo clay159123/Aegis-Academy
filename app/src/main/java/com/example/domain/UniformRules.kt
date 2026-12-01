@@ -1,0 +1,68 @@
+package com.example.domain
+
+import com.example.domain.model.Billet
+import com.example.domain.model.Cadet
+import com.example.domain.model.CadetRank
+import com.example.domain.model.GameState
+import com.example.domain.model.InsigniaColor
+import com.example.domain.model.Plume
+import com.example.domain.model.RankRegalia
+import com.example.domain.model.Sash
+import com.example.domain.model.UniformConfig
+import kotlin.math.roundToInt
+
+/**
+ * How the uniform affects the academy:
+ * - Weekly cost: every cadet's kit (academy-wide items plus their rank's regalia) is paid for each week.
+ * - Regalia score (0..100): how smart the parade uniform is, and how clearly it shows the chain of command.
+ *   It counts toward the Midterm Inspection and lifts (or sags) corps morale.
+ * - Field kit quality: better field uniforms make Aegis Field Doctrine training more effective.
+ */
+object UniformRules {
+    const val SABRE_COST = 2
+
+    fun rankOf(state: GameState, c: Cadet): CadetRank {
+        val billet: Billet? = state.academy.billets.entries.firstOrNull { it.value == c.id }?.key
+        return CadetRank.of(c.classYear, billet)
+    }
+
+    fun regaliaCost(r: RankRegalia): Int = r.plume.cost + r.sash.cost + r.insignia.cost + if (r.sabre) SABRE_COST else 0
+
+    fun costPerCadet(u: UniformConfig, rank: CadetRank): Int = u.academyOptions.sumOf { it.cost } + regaliaCost(u.regalia(rank))
+
+    fun weeklyCost(state: GameState): Int = state.cadets.sumOf { costPerCadet(state.uniform, rankOf(state, it)) }
+
+    /** How much a rank's regalia sets it apart: plume 1, sash 2, sabre 1, colored insignia 1. */
+    fun distinction(r: RankRegalia): Int =
+        (if (r.plume != Plume.NONE) 1 else 0) + (if (r.sash != Sash.NONE) 2 else 0) + (if (r.sabre) 1 else 0) +
+            (if (r.insignia != InsigniaColor.BLACK) 1 else 0)
+
+    /** Smartness of the parade uniform's academy-wide pieces, 0..70. */
+    fun paradeSmartness(u: UniformConfig): Double {
+        val sum = listOf(u.coat, u.trim, u.buttons, u.trousers, u.headgear, u.belts).sumOf { it.smart }
+        return ((sum - 52) / 27.0 * 70.0).coerceIn(0.0, 70.0)
+    }
+
+    /**
+     * How well the regalia shows the chain of command, 0..30: distinction never drops as rank rises,
+     * cadet officers are clearly marked, and they stand apart from the cadet NCOs.
+     */
+    fun hierarchy(u: UniformConfig): Double {
+        val d = CadetRank.entries.map { distinction(u.regalia(it)) }
+        val monotonic = d.zipWithNext().all { (a, b) -> b >= a }
+        val officers = CadetRank.entries.filter { it.isOfficer }.map { distinction(u.regalia(it)) }.average()
+        val ncos = CadetRank.entries.filter { !it.isOfficer }.map { distinction(u.regalia(it)) }.average()
+        return (if (monotonic) 10.0 else 0.0) + (officers * 2.5).coerceAtMost(10.0) + ((officers - ncos) / 3.0 * 10.0).coerceIn(0.0, 10.0)
+    }
+
+    fun regaliaScore(u: UniformConfig): Int = (paradeSmartness(u) + hierarchy(u)).roundToInt().coerceIn(0, 100)
+
+    /** Field Doctrine effectiveness from field kit: 0.9 (basic) to 1.1 (best). */
+    fun fieldKitMultiplier(u: UniformConfig): Double {
+        val smart = u.fieldPattern.smart + u.fieldCover.smart
+        return (0.9 + (smart - 18) / 6.0 * 0.2).coerceIn(0.9, 1.1)
+    }
+
+    /** Corps morale pull from the uniform: pride in a sharp uniform, grumbling about a shabby one. */
+    fun moraleEffect(u: UniformConfig): Double = (regaliaScore(u) - 60) / 10.0
+}

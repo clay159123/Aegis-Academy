@@ -1,0 +1,225 @@
+package com.example.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
+import com.example.domain.UniformRules
+import com.example.domain.model.Belts
+import com.example.domain.model.ButtonStyle
+import com.example.domain.model.Cadet
+import com.example.domain.model.CadetRank
+import com.example.domain.model.ClassYear
+import com.example.domain.model.CoatColor
+import com.example.domain.model.Company
+import com.example.domain.model.FieldCover
+import com.example.domain.model.FieldPattern
+import com.example.domain.model.GameState
+import com.example.domain.model.Headgear
+import com.example.domain.model.InsigniaColor
+import com.example.domain.model.Plume
+import com.example.domain.model.RankRegalia
+import com.example.domain.model.Sash
+import com.example.domain.model.SkinTone
+import com.example.domain.model.TrimColor
+import com.example.domain.model.Trousers
+import com.example.domain.model.UniformConfig
+import com.example.domain.model.UniformMode
+import com.example.domain.model.UniformOption
+import com.example.ui.components.CadetFigure
+import com.example.ui.components.CadetLook
+import com.example.ui.components.Pill
+import com.example.ui.components.SectionLabel
+import com.example.ui.components.StatBar
+import com.example.ui.components.StoneCard
+import com.example.ui.components.money
+import com.example.ui.theme.LocalAcademyColors
+import com.example.ui.theme.MonoStyle
+import kotlin.math.roundToInt
+
+/** Stand-in cadets used to model each rank in the studio, so previews stay steady as the corps changes. */
+private fun mannequin(rank: CadetRank): Cadet {
+    val year = when (rank) {
+        CadetRank.PRIVATE -> ClassYear.PLEBE
+        CadetRank.CORPORAL -> ClassYear.YEARLING
+        CadetRank.SERGEANT -> ClassYear.SECOND_CLASS
+        else -> ClassYear.FIRSTIE
+    }
+    return Cadet(
+        id = "model_${rank.name}", firstName = "", lastName = rank.title, skinTone = SkinTone.entries[(rank.ordinal * 2 + 1) % SkinTone.entries.size],
+        faceSeed = 4100 + rank.ordinal * 37, hometown = "", classYear = year, company = Company.ALPHA,
+        leadership = 50.0, tactics = 50.0, academics = 50.0, fitness = 50.0, discipline = 50.0, morale = 60.0
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun UniformStudioScreen(game: GameState, contentPadding: PaddingValues, onChange: (UniformConfig) -> Unit) {
+    val u = game.uniform
+    val extra = LocalAcademyColors.current
+    var mode by rememberSaveable { mutableStateOf(UniformMode.PARADE) }
+    var selected by rememberSaveable { mutableStateOf(CadetRank.LIEUTENANT) }
+
+    LazyColumn(
+        Modifier.fillMaxSize().padding(contentPadding),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Text("UNIFORM STUDIO", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+            Text("Set the academy's uniform for every rank. Cadets wear Parade dress daily and Field uniform on exercises.",
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        item {
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                UniformMode.entries.forEachIndexed { i, m ->
+                    SegmentedButton(selected = mode == m, onClick = { mode = m }, shape = SegmentedButtonDefaults.itemShape(i, UniformMode.entries.size)) { Text(m.title) }
+                }
+            }
+        }
+        item {
+            StoneCard(title = "The Corps on Parade".takeIf { mode == UniformMode.PARADE } ?: "Field Exercise") {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CadetRank.entries.forEach { r ->
+                        val isSel = r == selected
+                        Column(
+                            Modifier
+                                .clip(MaterialTheme.shapes.small)
+                                .then(if (isSel) Modifier.border(2.dp, extra.brass, MaterialTheme.shapes.small) else Modifier)
+                                .background(if (isSel) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface)
+                                .clickable { selected = r }
+                                .padding(6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            CadetFigure(mannequin(r), CadetLook(u, r, mode), 170.dp)
+                            Text(r.short, style = MaterialTheme.typography.labelSmall, color = if (isSel) extra.brass else MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+                Text("Tap a rank to set its regalia below.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        item { ScoreCard(game) }
+        if (mode == UniformMode.PARADE) {
+            item {
+                StoneCard(title = "Dress Coat") {
+                    OptionGroup("Coat", CoatColor.entries, u.coat) { onChange(u.copy(coat = it)) }
+                    OptionGroup("Collar & cuff trim", TrimColor.entries, u.trim) { onChange(u.copy(trim = it)) }
+                    OptionGroup("Buttons", ButtonStyle.entries, u.buttons) { onChange(u.copy(buttons = it)) }
+                }
+            }
+            item {
+                StoneCard(title = "Parade Kit") {
+                    OptionGroup("Headgear", Headgear.entries, u.headgear) { onChange(u.copy(headgear = it)) }
+                    OptionGroup("Belts", Belts.entries, u.belts) { onChange(u.copy(belts = it)) }
+                    OptionGroup("Trousers", Trousers.entries, u.trousers) { onChange(u.copy(trousers = it)) }
+                }
+            }
+            item {
+                val g = u.regalia(selected)
+                fun set(n: RankRegalia) = onChange(u.copy(ranks = u.ranks + (selected to n)))
+                StoneCard(title = "${selected.title} Regalia", trailing = { Pill("${UniformRules.costPerCadet(u, selected)}/wk each", extra.brass) }) {
+                    Text(rankNote(selected), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(6.dp))
+                    OptionGroup("Plume (shako and kepi)", Plume.entries, g.plume) { set(g.copy(plume = it)) }
+                    OptionGroup("Sash", Sash.entries, g.sash) { set(g.copy(sash = it)) }
+                    OptionGroup("Chevrons", InsigniaColor.entries, g.insignia) { set(g.copy(insignia = it)) }
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Sabre", style = MaterialTheme.typography.titleSmall)
+                            Text("+${UniformRules.SABRE_COST}/wk per cadet", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(checked = g.sabre, onCheckedChange = { set(g.copy(sabre = it)) })
+                    }
+                }
+            }
+        } else {
+            item {
+                StoneCard(title = "Field Uniform") {
+                    OptionGroup("Pattern", FieldPattern.entries, u.fieldPattern) { onChange(u.copy(fieldPattern = it)) }
+                    OptionGroup("Cover", FieldCover.entries, u.fieldCover) { onChange(u.copy(fieldCover = it)) }
+                    Text(
+                        "Field kit sets how well Aegis Field Doctrine training lands: ×%.2f now.".format(UniformRules.fieldKitMultiplier(u)),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun rankNote(r: CadetRank) = when (r) {
+    CadetRank.PRIVATE -> "Plebes. No chevrons."
+    CadetRank.CORPORAL -> "Yearlings. Two chevrons."
+    CadetRank.SERGEANT -> "Second Class. Three chevrons."
+    CadetRank.LIEUTENANT -> "Firsties. Three chevrons and a bar."
+    CadetRank.CAPTAIN -> "Company Commanders. Four chevrons."
+    CadetRank.FIRST_CAPTAIN -> "Commander of the corps. Four chevrons and a star."
+}
+
+@Composable
+private fun ScoreCard(game: GameState) {
+    val u = game.uniform
+    val extra = LocalAcademyColors.current
+    val score = UniformRules.regaliaScore(u)
+    val morale = UniformRules.moraleEffect(u)
+    StoneCard(title = "Regalia", trailing = { Pill("Score $score / 100", extra.brass) }) {
+        StatBar("Smartness", UniformRules.paradeSmartness(u) / 70.0 * 100, suffix = "${UniformRules.paradeSmartness(u).roundToInt()}/70")
+        Spacer(Modifier.height(4.dp))
+        StatBar("Chain of cmd", UniformRules.hierarchy(u) / 30.0 * 100, suffix = "${UniformRules.hierarchy(u).roundToInt()}/30")
+        Spacer(Modifier.height(8.dp))
+        Text("Counts for a fifth of the Midterm Inspection. Corps morale ${if (morale >= 0) "+" else ""}${"%.1f".format(morale)}.",
+            style = MaterialTheme.typography.bodySmall, color = if (morale >= 0) extra.positive else extra.warning)
+        Text("Chain of command scores when regalia grows with rank and cadet officers stand apart from NCOs.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+            Text("Weekly uniform bill (${game.cadets.size} cadets)", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            Text("-${money(UniformRules.weeklyCost(game))}", style = MonoStyle)
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun <T : UniformOption> OptionGroup(label: String, options: List<T>, selected: T, onPick: (T) -> Unit) {
+    SectionLabel(label)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        options.forEach { o ->
+            FilterChip(
+                selected = o == selected,
+                onClick = { onPick(o) },
+                label = { Text(if (o.cost > 0) "${o.title} · ${o.cost}/wk" else o.title) }
+            )
+        }
+    }
+}

@@ -42,7 +42,11 @@ import com.example.domain.model.Billet
 import com.example.domain.model.Cadet
 import com.example.domain.model.ClassYear
 import com.example.domain.model.GameState
+import com.example.ui.components.CadetFigure
+import com.example.ui.components.CadetLook
 import com.example.ui.components.CadetPortrait
+import com.example.domain.UniformRules
+import com.example.domain.model.UniformMode
 import com.example.ui.components.Pill
 import com.example.ui.components.SectionLabel
 import com.example.ui.components.StatBar
@@ -98,7 +102,7 @@ fun CorpsScreen(
                         Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable { billetPicker = b }.padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (holder != null) CadetPortrait(holder, 44.dp, holdsBillet = true)
+                        if (holder != null) CadetPortrait(holder, CadetLook.of(game, holder), 44.dp)
                         else Spacer(Modifier.width(44.dp))
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
@@ -123,7 +127,7 @@ fun CorpsScreen(
                 SortBy.entries.forEach { s -> TextButton(onClick = { sort = s }) { Text(s.title, fontWeight = if (sort == s) FontWeight.Bold else FontWeight.Normal) } }
             }
         }
-        items(shown, key = { it.id }) { c -> CadetRow(c, billetOf[c.id]) { dossierId = c.id } }
+        items(shown, key = { it.id }) { c -> CadetRow(game, c, billetOf[c.id]) { dossierId = c.id } }
     }
 
     game.cadet(dossierId)?.let { c ->
@@ -135,15 +139,15 @@ fun CorpsScreen(
 }
 
 @Composable
-private fun CadetRow(c: Cadet, billet: Billet?, onClick: () -> Unit) {
+private fun CadetRow(game: GameState, c: Cadet, billet: Billet?, onClick: () -> Unit) {
     val extra = LocalAcademyColors.current
     StoneCard(Modifier.clickable(onClick = onClick)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            CadetPortrait(c, 52.dp, holdsBillet = billet != null)
+            CadetPortrait(c, CadetLook.of(game, c), 52.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(c.fullName, style = MaterialTheme.typography.titleSmall)
-                Text("${c.classYear.title} · ${c.company.title} Co.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("${UniformRules.rankOf(game, c).title} · ${c.classYear.title} · ${c.company.title} Co.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 2.dp)) {
                     billet?.let { Pill(if (it == Billet.FIRST_CAPTAIN) "First Captain" else "Co. Commander", extra.brass) }
                     if (c.onProbation) Pill("Probation", extra.negative)
@@ -165,6 +169,8 @@ private fun DossierDialog(game: GameState, c: Cadet, billet: Billet?, onMentor: 
     val extra = LocalAcademyColors.current
     val mentoredNow = c.lastMentoredTurn == game.academy.turn
     val canMentor = game.academy.mentorshipsLeft > 0 && !mentoredNow
+    var mode by remember { mutableStateOf(UniformMode.PARADE) }
+    val look = CadetLook.of(game, c, mode)
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
@@ -172,9 +178,15 @@ private fun DossierDialog(game: GameState, c: Cadet, billet: Billet?, onMentor: 
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    CadetPortrait(c, 96.dp, holdsBillet = billet != null)
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CadetFigure(c, look, 150.dp)
+                        TextButton(onClick = { mode = if (mode == UniformMode.PARADE) UniformMode.FIELD else UniformMode.PARADE }) {
+                            Text(if (mode == UniformMode.PARADE) "Show field" else "Show parade", style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
                     Spacer(Modifier.width(12.dp))
                     Column {
+                        Text(look.rank.title, style = MaterialTheme.typography.labelMedium, color = extra.brass)
                         Text(c.fullName, style = MaterialTheme.typography.headlineSmall)
                         Text("${c.classYear.formal} (${c.classYear.title})", style = MaterialTheme.typography.bodyMedium)
                         Text("${c.company.title} Company · ${c.hometown}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -203,6 +215,22 @@ private fun DossierDialog(game: GameState, c: Cadet, billet: Billet?, onMentor: 
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (c.onProbation || exam < AcademySimulationEngine.PROBATION_SCORE + 5) extra.negative else MaterialTheme.colorScheme.onSurface
                 )
+                val held = c.awards.filterValues { it > 0 }
+                if (held.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    SectionLabel("Awards")
+                    held.forEach { (award, n) ->
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
+                            com.example.ui.screens.AwardIcon(award, n, 36.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text(award.title + when {
+                                award == com.example.domain.model.Award.MARKSMANSHIP -> " (${com.example.domain.AwardRules.gradeTitle(n)})"
+                                n > 1 -> " ×$n"
+                                else -> ""
+                            }, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
                 Spacer(Modifier.height(10.dp))
                 HorizontalDivider()
                 SectionLabel("Mentor this cadet")
@@ -246,7 +274,7 @@ private fun BilletPicker(game: GameState, billet: Billet, onPick: (String) -> Un
                             Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable { onPick(c.id) }.padding(vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            CadetPortrait(c, 40.dp, framed = false)
+                            CadetPortrait(c, CadetLook.of(game, c), 40.dp, framed = false)
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(c.fullName + if (c.id == current) " (current)" else "", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)

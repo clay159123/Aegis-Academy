@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import org.junit.Rule
+import com.example.domain.model.Award as A
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -55,11 +56,11 @@ class ScreenshotTest {
 
     @Test fun command() {
         val s = midgame()
-        shoot("command") { CommandScreen(s, emptyList(), PaddingValues(), {}, {}, {}, {}, {}) }
+        shoot("command") { CommandScreen(s, emptyList(), PaddingValues(), {}, {}, {}, {}, {}, {}) }
     }
     @Test fun commandDark() {
         val s = midgame()
-        shoot("command_dark", dark = true) { CommandScreen(s, emptyList(), PaddingValues(), {}, {}, {}, {}, {}) }
+        shoot("command_dark", dark = true) { CommandScreen(s, emptyList(), PaddingValues(), {}, {}, {}, {}, {}, {}) }
     }
     @Test fun academics() { shoot("academics") { AcademicsScreen(StarterAcademy.create(42), PaddingValues(), { _, _ -> }, {}) } }
     @Test fun corps() { shoot("corps") { CorpsScreen(StarterAcademy.create(42), PaddingValues(), { _, _ -> }, { _, _ -> }, {}) } }
@@ -67,7 +68,77 @@ class ScreenshotTest {
         val s = StarterAcademy.create(42)
         shoot("portraits") {
             androidx.compose.foundation.layout.FlowRow {
-                listOf(0, 1, 2, 3, 20, 21, 36, 37, 50, 51, 60, 62).map { s.cadets[it] }.forEach { com.example.ui.components.CadetPortrait(it, androidx.compose.ui.unit.Dp(130f)) }
+                listOf(0, 1, 2, 3, 20, 21, 36, 37, 50, 51, 60, 62).map { s.cadets[it] }.forEach { com.example.ui.components.CadetPortrait(it, com.example.ui.components.CadetLook.of(s, it), androidx.compose.ui.unit.Dp(130f)) }
+            }
+        }
+    }
+    @Test fun awards() {
+        var s = StarterAcademy.create(42)
+        repeat(26) {
+            if (s.academy.pendingDilemmaId != null) s = (com.example.domain.AcademyActions.resolveDilemma(s, 0) as? com.example.domain.AcademyActions.Outcome.Ok)?.state ?: s
+            s = AcademySimulationEngine.resolveWeek(s).state
+        }
+        val c = s.cadets.first { it.awards.isNotEmpty() }
+        s = s.copy(academy = s.academy.copy(reviews = listOf(com.example.domain.model.AwardReview(c.id, c.awards.keys.first(), "11 demerits this term"))))
+        shoot("awards") { com.example.ui.screens.AwardsScreen(s, PaddingValues(), { _, _ -> }, { _, _ -> }) }
+    }
+    @Test fun studio() { shoot("studio") { com.example.ui.screens.UniformStudioScreen(StarterAcademy.create(42), PaddingValues()) {} } }
+    @Test fun studioField() {
+        // Field preview: flip the default mode by rendering figures directly
+        val s = StarterAcademy.create(42)
+        shoot("figures_field") {
+            androidx.compose.foundation.layout.FlowRow {
+                com.example.domain.model.CadetRank.entries.forEach { r ->
+                    val c = s.cadets[r.ordinal * 9]
+                    com.example.ui.components.CadetFigure(c, com.example.ui.components.CadetLook(s.uniform, r, com.example.domain.model.UniformMode.FIELD), androidx.compose.ui.unit.Dp(200f))
+                }
+            }
+        }
+    }
+    @Test fun figuresParade() {
+        val s = StarterAcademy.create(42)
+        shoot("figures_parade") {
+            androidx.compose.foundation.layout.FlowRow {
+                com.example.domain.model.CadetRank.entries.forEach { r ->
+                    val c = s.cadets[r.ordinal * 9 + 4]
+                    com.example.ui.components.CadetFigure(c, com.example.ui.components.CadetLook(s.uniform, r), androidx.compose.ui.unit.Dp(200f))
+                }
+            }
+        }
+    }
+    @Test fun variants() {
+        val s = StarterAcademy.create(42)
+        val m = com.example.domain.model.UniformConfig()
+        val looks = listOf(
+            m.copy(headgear = com.example.domain.model.Headgear.KEPI, coat = com.example.domain.model.CoatColor.GRANITE, trim = com.example.domain.model.TrimColor.CRIMSON, trousers = com.example.domain.model.Trousers.GRAY_CRIMSON_STRIPE),
+            m.copy(headgear = com.example.domain.model.Headgear.PEAKED_CAP, coat = com.example.domain.model.CoatColor.MIDNIGHT, trim = com.example.domain.model.TrimColor.BRASS, buttons = com.example.domain.model.ButtonStyle.AEGIS_CREST, trousers = com.example.domain.model.Trousers.WHITE),
+            m.copy(buttons = com.example.domain.model.ButtonStyle.SILVER, belts = com.example.domain.model.Belts.BLACK_LEATHER),
+        )
+        shoot("variants") {
+            androidx.compose.foundation.layout.FlowRow {
+                looks.forEachIndexed { i, u -> com.example.ui.components.CadetFigure(s.cadets[i * 7], com.example.ui.components.CadetLook(u, com.example.domain.model.CadetRank.CAPTAIN), androidx.compose.ui.unit.Dp(200f)) }
+                listOf(com.example.domain.model.FieldCover.BOONIE to com.example.domain.model.FieldPattern.WOODLAND, com.example.domain.model.FieldCover.HELMET to com.example.domain.model.FieldPattern.ARID).forEachIndexed { i, (c, p) ->
+                    com.example.ui.components.CadetFigure(s.cadets[30 + i], com.example.ui.components.CadetLook(m.copy(fieldCover = c, fieldPattern = p), com.example.domain.model.CadetRank.SERGEANT, com.example.domain.model.UniformMode.FIELD), androidx.compose.ui.unit.Dp(200f))
+                }
+            }
+        }
+    }
+    @Test fun decorated() {
+        val s = StarterAcademy.create(42)
+
+        val sets = listOf(
+            mapOf(A.DEANS_LIST to 1, A.MARKSMANSHIP to 1),
+            mapOf(A.HONOR_CODE to 1, A.DEANS_LIST to 2, A.LEADERSHIP to 1, A.HONOR_COMPANY to 1, A.MARKSMANSHIP to 2, A.PHYSICAL_EXCELLENCE to 1),
+            A.entries.associateWith { if (it == A.MARKSMANSHIP) 3 else if (it.repeatable) 3 else 1 }
+        )
+        shoot("decorated") {
+            androidx.compose.foundation.layout.FlowRow {
+                sets.forEachIndexed { i, aw ->
+                    val c = s.cadets[50 + i].copy(awards = aw)
+                    com.example.ui.components.CadetFigure(c, com.example.ui.components.CadetLook(s.uniform, com.example.domain.model.CadetRank.entries[3 + i]), androidx.compose.ui.unit.Dp(200f))
+                }
+                val c = s.cadets[53].copy(awards = sets[2])
+                com.example.ui.components.CadetFigure(c, com.example.ui.components.CadetLook(s.uniform, com.example.domain.model.CadetRank.SERGEANT, com.example.domain.model.UniformMode.FIELD), androidx.compose.ui.unit.Dp(200f))
             }
         }
     }

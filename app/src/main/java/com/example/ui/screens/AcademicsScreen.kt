@@ -33,7 +33,6 @@ import com.example.domain.model.ClassYear
 import com.example.domain.model.Company
 import com.example.domain.model.Curriculum
 import com.example.domain.model.GameState
-import com.example.domain.model.Gender
 import com.example.domain.model.Pillar
 import com.example.domain.model.Rigor
 import com.example.domain.model.SkinTone
@@ -123,13 +122,13 @@ private fun ProjectionCard(game: GameState) {
     fun avg(f: (Cadet) -> Double) = if (cadets.isEmpty()) 45.0 else cadets.sumOf(f) / cadets.size
     // A representative cadet built from corps averages.
     val typical = Cadet(
-        id = "avg", firstName = "", lastName = "", gender = Gender.MALE, skinTone = SkinTone.MEDIUM, faceSeed = 0, hometown = "",
+        id = "avg", firstName = "", lastName = "", skinTone = SkinTone.MEDIUM, faceSeed = 0, hometown = "",
         classYear = ClassYear.YEARLING, company = Company.ALPHA,
         leadership = avg { it.leadership }, tactics = avg { it.tactics }, academics = avg { it.academics },
         fitness = avg { it.fitness }, discipline = avg { it.discipline },
         morale = game.corpsMorale, fatigue = game.corpsFatigue, potential = 1.0
     )
-    val hours = AcademySimulationEngine.attributeHours(game.curriculum)
+    val hours = AcademySimulationEngine.attributeHours(game.curriculum, com.example.domain.UniformRules.fieldKitMultiplier(game.uniform))
     val settle = AcademySimulationEngine.projectedFatigue(game.curriculum, typical.fitness)
     val ledger = AcademySimulationEngine.ledger(game)
     StoneCard(title = "Projected Weekly Gains") {

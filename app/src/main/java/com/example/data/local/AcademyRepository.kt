@@ -3,6 +3,8 @@ package com.example.data.local
 import com.example.domain.StarterAcademy
 import com.example.domain.model.AcademyState
 import com.example.domain.model.Alumnus
+import com.example.domain.model.Award
+import com.example.domain.model.AwardReview
 import com.example.domain.model.Billet
 import com.example.domain.model.Branch
 import com.example.domain.model.Cadet
@@ -10,7 +12,6 @@ import com.example.domain.model.ClassYear
 import com.example.domain.model.Company
 import com.example.domain.model.Curriculum
 import com.example.domain.model.GameState
-import com.example.domain.model.Gender
 import com.example.domain.model.Pillar
 import com.example.domain.model.ReportLine
 import com.example.domain.model.ReportTone
@@ -28,6 +29,7 @@ class AcademyRepository(private val dao: AcademyDao) {
         if (a != null) return GameState(
             academy = a.toModel(),
             curriculum = a.toCurriculum(),
+            uniform = UniformCodec.decode(a.uniformCsv),
             cadets = dao.cadets().map { it.toModel() },
             alumni = dao.alumni().map { it.toModel() }
         )
@@ -71,7 +73,10 @@ class AcademyRepository(private val dao: AcademyDao) {
             billetsCsv = academy.billets.entries.joinToString(";") { "${it.key.name}=${it.value}" },
             rngSeed = academy.rngSeed,
             curriculumCsv = curriculum.hours.entries.joinToString(";") { "${it.key.name}=${it.value}" },
-            rigorName = curriculum.rigor.name
+            rigorName = curriculum.rigor.name,
+            uniformCsv = UniformCodec.encode(uniform),
+            boardUsedCsv = encodeAwards(academy.boardUsed),
+            reviewsText = academy.reviews.joinToString("\n") { "${it.cadetId}|${it.award.name}|${it.reason.replace("\n", " ").replace("|", "/")}" }
         )
 
         fun AcademyEntity.toModel() = AcademyState(
@@ -85,7 +90,13 @@ class AcademyRepository(private val dao: AcademyDao) {
             pendingDilemmaId = pendingDilemmaId,
             mentorshipsLeft = mentorshipsLeft,
             billets = pairs(billetsCsv).mapNotNull { (k, v) -> Billet.entries.firstOrNull { it.name == k }?.let { it to v } }.toMap(),
-            rngSeed = rngSeed
+            rngSeed = rngSeed,
+            boardUsed = decodeAwards(boardUsedCsv),
+            reviews = reviewsText.split("\n").mapNotNull { line ->
+                val p = line.split("|")
+                val award = Award.entries.firstOrNull { it.name == p.getOrNull(1) } ?: return@mapNotNull null
+                AwardReview(p[0], award, p.getOrNull(2) ?: "")
+            }
         )
 
         fun AcademyEntity.toCurriculum(): Curriculum {
@@ -96,22 +107,30 @@ class AcademyRepository(private val dao: AcademyDao) {
             return Curriculum(hours = Pillar.entries.associateWith { saved[it] ?: 0 }, rigor = enumOr(rigorName, Rigor.STANDARD))
         }
 
+        fun encodeAwards(m: Map<Award, Int>) = m.filterValues { it > 0 }.entries.joinToString(";") { "${it.key.name}=${it.value}" }
+        fun decodeAwards(csv: String): Map<Award, Int> = pairs(csv).mapNotNull { (k, v) ->
+            val a = Award.entries.firstOrNull { it.name == k } ?: return@mapNotNull null
+            a to (v.toIntOrNull() ?: return@mapNotNull null)
+        }.toMap()
+
         private fun pairs(csv: String): List<Pair<String, String>> =
             csv.split(";").filter { "=" in it }.map { it.substringBefore("=") to it.substringAfter("=") }
 
         fun Cadet.toEntity() = CadetEntity(
-            id, firstName, lastName, gender.name, skinTone.name, faceSeed, hometown, classYear.name, company.name,
-            leadership, tactics, academics, fitness, discipline, morale, fatigue, potential, demerits, onProbation, lastMentoredTurn
+            id, firstName, lastName, skinTone.name, faceSeed, hometown, classYear.name, company.name,
+            leadership, tactics, academics, fitness, discipline, morale, fatigue, potential, demerits, onProbation, lastMentoredTurn,
+            encodeAwards(awards), cleanTerms
         )
 
         fun CadetEntity.toModel() = Cadet(
             id = id, firstName = firstName, lastName = lastName,
-            gender = enumOr(genderName, Gender.MALE), skinTone = enumOr(skinToneName, SkinTone.MEDIUM),
+            skinTone = enumOr(skinToneName, SkinTone.MEDIUM),
             faceSeed = faceSeed, hometown = hometown,
             classYear = enumOr(classYearName, ClassYear.PLEBE), company = enumOr(companyName, Company.ALPHA),
             leadership = leadership, tactics = tactics, academics = academics, fitness = fitness, discipline = discipline,
             morale = morale, fatigue = fatigue, potential = potential, demerits = demerits,
-            onProbation = onProbation, lastMentoredTurn = lastMentoredTurn
+            onProbation = onProbation, lastMentoredTurn = lastMentoredTurn,
+            awards = decodeAwards(awardsCsv), cleanTerms = cleanTerms
         )
 
         fun Alumnus.toEntity() = AlumnusEntity(id, name, gradYear, overall, branch.name, classRank, honors)
