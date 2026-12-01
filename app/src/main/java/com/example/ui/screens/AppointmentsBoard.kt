@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -81,9 +82,10 @@ fun AppointmentsBoard(game: GameState, onConfirm: (Map<Billet, String>) -> Unit)
     val serving = game.academy.billets.filterKeys { it !in billets }.entries.associate { it.value to it.key }
     val holderOf = serving + slate.entries.associate { it.value to it.key }
 
-    Dialog(onDismissRequest = {}, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = false, dismissOnClickOutside = false)) {
+    Dialog(onDismissRequest = {}, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = false, dismissOnClickOutside = false, decorFitsSystemWindows = false)) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Column(Modifier.fillMaxSize()) {
+            // Keep clear of the status bar and the phone's navigation buttons
+            Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                 Column(Modifier.padding(16.dp)) {
                     Text(if (squads) "SQUAD LEADER BOARD" else "APPOINTMENTS BOARD", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
                     Text(if (squads) "Mid-year. A term in, you know your cadets: choose a leader for each squad before the Spring term. Tap a squad to see who is eligible and how each would do."

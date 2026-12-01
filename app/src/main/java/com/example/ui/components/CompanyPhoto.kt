@@ -60,7 +60,8 @@ fun CompanyPhoto(game: GameState, company: Company, modifier: Modifier = Modifie
     }.ifEmpty { listOf(emptyList()) }
     val n = rows.size
     // Photo height in units of figure height; figure height = width-units below.
-    val figW = 1f / (PER_ROW * 0.62f + 0.6f)
+    // Leave room at the right for the guidon
+    val figW = 1f / (PER_ROW * 0.62f + 1.7f)
     val figH = figW * FIGURE_ASPECT
     val heightPerWidth = figH * (FRONT_VISIBLE + (n - 1) * ROW_STEP + HEADROOM) + CAPTION
     val measurer = rememberTextMeasurer()
@@ -86,19 +87,9 @@ fun CompanyPhoto(game: GameState, company: Company, modifier: Modifier = Modifie
                     val baseY = H - fh * (FRONT_VISIBLE + r * ROW_STEP) + fh * 0.42f
                     drawRect(Color(0xFFBDB29C).copy(alpha = 0.55f), Offset(0f, baseY), Size(W, fh * 0.02f))
                 }
-                // Guidon on the right: a swallowtail flag in crimson
-                val poleX = W - fw * 0.22f
-                drawLine(Color(0xFF8A6A3F), Offset(poleX, captionH + fh * 0.04f), Offset(poleX, H), strokeWidth = W * 0.006f)
-                drawCircle(Color(0xFFD9AE4F), radius = W * 0.008f, center = Offset(poleX, captionH + fh * 0.04f))
-                val flag = Path().apply {
-                    moveTo(poleX, captionH + fh * 0.06f); lineTo(poleX - fw * 0.9f, captionH + fh * 0.06f)
-                    lineTo(poleX - fw * 0.65f, captionH + fh * 0.16f); lineTo(poleX - fw * 0.9f, captionH + fh * 0.26f)
-                    lineTo(poleX, captionH + fh * 0.26f); close()
-                }
-                drawPath(flag, Color(company.color))
-                drawPath(flag, Color(0xFFD9AE4F), style = Stroke(W * 0.003f))
-                val letter = measurer.measure(company.title.first().toString(), TextStyle(fontFamily = CinzelFont, fontWeight = FontWeight.Bold, fontSize = (fh * 0.12f / density).sp, color = Color(0xFFF2E3BC)))
-                drawText(letter, topLeft = Offset(poleX - fw * 0.42f - letter.size.width / 2f, captionH + fh * 0.16f - letter.size.height / 2f))
+                // The company guidon on the right, with its emblem and a streamer for each Honor Company year
+                val gw = fw * 0.95f
+                drawGuidon(Rect(Offset(W - fw * 0.22f - gw, captionH + fh * 0.06f), Size(gw, fh * 0.2f)), company, game.academy.streamers[company]?.size ?: 0, poleBottom = H)
                 // Rows, back to front so the front rows stand before those behind
                 for (r in (n - 1) downTo 0) {
                     val row = rows[r]
@@ -108,7 +99,7 @@ fun CompanyPhoto(game: GameState, company: Company, modifier: Modifier = Modifie
                     val spacing = w * 0.62f
                     val offset = if (r % 2 == 1) spacing / 2 else 0f
                     val rowW = spacing * (row.size - 1)
-                    val startX = W / 2 - rowW / 2 + offset - w / 2 - fw * 0.08f
+                    val startX = (W - fw * 1.1f) / 2 - rowW / 2 + offset - w / 2
                     row.forEachIndexed { i, c ->
                         val look = CadetLook.of(game, c)
                         val box = Rect(Offset(startX + i * spacing, top), Size(w, h))
@@ -119,7 +110,7 @@ fun CompanyPhoto(game: GameState, company: Company, modifier: Modifier = Modifie
             }
             // Caption plate and the company letter on the guidon
             Text(
-                "${company.title.uppercase()} COMPANY · YEAR ${game.academy.year}",
+                "${company.title.uppercase()} COMPANY · ${company.nickname.uppercase()}",
                 fontFamily = CinzelFont, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFFF2E3BC),
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 6.dp)
             )

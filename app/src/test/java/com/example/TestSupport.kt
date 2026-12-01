@@ -6,9 +6,14 @@ import com.example.domain.ChainOfCommand
 import com.example.domain.StarterAcademy
 import com.example.domain.model.GameState
 
-/** Makes the Appointments Board's recommended appointments. */
-fun GameState.appointed(): GameState =
-    (AcademyActions.confirmAppointments(this, ChainOfCommand.recommend(this)) as AcademyActions.Outcome.Ok).state
+/** Settles whatever start-of-year or mid-year board is due, as the boards recommend. */
+fun GameState.appointed(): GameState {
+    var s = this
+    if (s.academy.sortingPending) s = (AcademyActions.sortPlebes(s, com.example.domain.CompanySorting.recommend(s)) as AcademyActions.Outcome.Ok).state
+    if (s.academy.appointmentsPending || s.academy.squadLeadersPending)
+        s = (AcademyActions.confirmAppointments(s, ChainOfCommand.recommend(s)) as AcademyActions.Outcome.Ok).state
+    return s
+}
 
 /** A new career with its first appointments made. */
 fun newAcademy(seed: Long): GameState = StarterAcademy.create(seed).appointed()
@@ -16,6 +21,6 @@ fun newAcademy(seed: Long): GameState = StarterAcademy.create(seed).appointed()
 /** One week, making the year's or mid-year appointments first when they're due. */
 fun stepWeek(s: GameState): AcademySimulationEngine.TurnResult {
     var x = s
-    while (x.academy.appointmentsPending || x.academy.squadLeadersPending) x = x.appointed()
+    while (x.academy.sortingPending || x.academy.appointmentsPending || x.academy.squadLeadersPending) x = x.appointed()
     return AcademySimulationEngine.resolveWeek(x)
 }

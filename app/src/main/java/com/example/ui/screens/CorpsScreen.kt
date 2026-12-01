@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -41,6 +42,7 @@ import com.example.domain.model.Attribute
 import com.example.domain.model.Billet
 import com.example.domain.model.Cadet
 import com.example.domain.model.ClassYear
+import com.example.domain.model.Company
 import com.example.domain.model.GameState
 import com.example.ui.components.CadetFigure
 import com.example.ui.components.CadetLook
@@ -141,7 +143,7 @@ fun CorpsScreen(
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(if (b.squad != null) "${com.example.domain.model.Billet.squadName(b.squad)} Squad Leader" else b.role.title, style = MaterialTheme.typography.labelSmall, color = extra.brass)
-                                Text(holder?.let { "${it.fullName} · ${it.classYear.title}" } ?: "Vacant · tap to appoint", style = MaterialTheme.typography.bodySmall,
+                                Text(holder?.let { "${it.fullName} · ${it.classYear.title}" } ?: if (b.squad != null && game.academy.semester == com.example.domain.model.Semester.FALL) "Chosen at mid-year" else "Vacant · tap to appoint", style = MaterialTheme.typography.bodySmall,
                                     color = if (holder == null) extra.warning else MaterialTheme.colorScheme.onSurface)
                             }
                             if (holder != null) Text("fit ${com.example.domain.ChainOfCommand.fit(b.role, holder).roundToInt()}", style = MonoStyle)
@@ -151,12 +153,28 @@ fun CorpsScreen(
             }
         }
         item {
-            StoneCard(title = "Company Photos") {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    com.example.domain.model.Company.entries.forEach { co ->
-                        OutlinedButton(onClick = { photo = co }) { Text("${co.title} · ${game.cadets.count { it.company == co }}") }
+            StoneCard(title = "Companies", trailing = { Pill("Year ${game.academy.year} standings", extra.brass) }) {
+                val pts = game.academy.companyPoints
+                Company.entries.sortedByDescending { pts[it] ?: 0 }.forEachIndexed { rank, co ->
+                    val wins = game.academy.streamers[co] ?: emptyList()
+                    Row(Modifier.fillMaxWidth().clickable { photo = co }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        com.example.ui.components.Guidon(co, wins.size, 52.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("${co.title} Company · ${co.nickname}", style = MaterialTheme.typography.titleSmall)
+                            Text("\u201C${co.motto}\u201D", style = MaterialTheme.typography.bodySmall, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)
+                            Text("Known for ${co.trait.title} (+${(Company.TRAIT_BONUS * 100).roundToInt()}%) · ${game.cadets.count { it.company == co }} cadets" +
+                                if (wins.isNotEmpty()) " · Honor Company ${wins.joinToString { "Y$it" }}" else "",
+                                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text("${pts[co] ?: 0}", style = MaterialTheme.typography.headlineSmall, color = if (rank == 0 && (pts[co] ?: 0) > 0) extra.brass else MaterialTheme.colorScheme.onSurface)
+                            Text("pts", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
+                Text("Intramural points come from each term's inspection, Field Day, exams and conduct. The year's leader is Honor Company. Tap a company for its photo.",
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         item {
@@ -203,7 +221,7 @@ fun CorpsScreen(
 
     photo?.let { co ->
         androidx.compose.ui.window.Dialog(onDismissRequest = { photo = null }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-            androidx.compose.material3.Surface(Modifier.fillMaxWidth().padding(8.dp), shape = MaterialTheme.shapes.medium) {
+            androidx.compose.material3.Surface(Modifier.fillMaxWidth().safeDrawingPadding().padding(8.dp), shape = MaterialTheme.shapes.medium) {
                 Column(Modifier.padding(8.dp)) {
                     com.example.ui.components.CompanyPhoto(game, co, Modifier.fillMaxWidth())
                     TextButton(onClick = { photo = null }, modifier = Modifier.align(Alignment.End)) { Text("Close") }
@@ -397,8 +415,15 @@ private fun SpecialtyDesk(
     var choosing by remember { mutableStateOf<Cadet?>(null) }
     var separating by remember { mutableStateOf<Cadet?>(null) }
     StoneCard(title = "Specialties", trailing = { Pill("${pending.size + overdue.size} waiting", extra.warning) }) {
-        if (pending.isNotEmpty()) SectionLabel("Declarations to approve")
-        pending.forEach { c ->
+        var showAll by remember { mutableStateOf(false) }
+        if (pending.isNotEmpty()) {
+            SectionLabel("Declarations to approve")
+            val goodFits = pending.filter { it.declared == it.bestSpecialty }
+            if (goodFits.size > 1) androidx.compose.material3.FilledTonalButton(onClick = { goodFits.forEach { onApprove(it.id) } }) {
+                Text("Approve all ${goodFits.size} good fits")
+            }
+        }
+        (if (showAll) pending else pending.take(4)).forEach { c ->
             val sp = c.declared!!
             val fit = c.bestSpecialty == sp
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -420,6 +445,7 @@ private fun SpecialtyDesk(
                 }
             }
         }
+        if (pending.size > 4) TextButton(onClick = { showAll = !showAll }) { Text(if (showAll) "Show fewer" else "Show all ${pending.size} requests") }
         if (overdue.isNotEmpty()) SectionLabel("Past the deadline")
         overdue.forEach { c ->
             val rec = c.bestSpecialty

@@ -29,7 +29,7 @@ object StarterAcademy {
         }
         return GameState(
             // The starting classes count from where they stand today; Aegis Command judges from Year 4.
-            academy = AcademyState(appointmentsPending = true, rngSeed = rng.nextLong(), classSizes = mapOf(1 to sizes.getValue(ClassYear.FIRSTIE), 2 to sizes.getValue(ClassYear.SECOND_CLASS), 3 to sizes.getValue(ClassYear.YEARLING), 4 to sizes.getValue(ClassYear.PLEBE))),
+            academy = AcademyState(appointmentsPending = true, sortingPending = true, rngSeed = rng.nextLong(), classSizes = mapOf(1 to sizes.getValue(ClassYear.FIRSTIE), 2 to sizes.getValue(ClassYear.SECOND_CLASS), 3 to sizes.getValue(ClassYear.YEARLING), 4 to sizes.getValue(ClassYear.PLEBE))),
             curriculum = Curriculum(),
             cadets = cadets
         )

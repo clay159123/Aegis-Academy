@@ -195,6 +195,14 @@ class ScreenshotTest {
             }
         }
     }
+    @Test fun guidons() {
+        val s = newAcademy(42).let { it.copy(academy = it.academy.copy(streamers = mapOf(com.example.domain.model.Company.ALPHA to listOf(1, 2, 3), com.example.domain.model.Company.CHARLIE to listOf(4)))) }
+        shoot("guidons") {
+            androidx.compose.foundation.layout.Row {
+                com.example.domain.model.Company.entries.forEach { com.example.ui.components.Guidon(it, s.academy.streamers[it]?.size ?: 0, androidx.compose.ui.unit.Dp(100f)) }
+            }
+        }
+    }
     @Test fun briefing() {
         var s = newAcademy(42)
         var r = stepWeek(s)

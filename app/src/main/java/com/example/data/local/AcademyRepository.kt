@@ -81,6 +81,10 @@ class AcademyRepository(private val dao: AcademyDao) {
             boardAdjourned = academy.boardAdjourned,
             appointmentsPending = academy.appointmentsPending,
             squadLeadersPending = academy.squadLeadersPending,
+            sortingPending = academy.sortingPending,
+            companyPointsCsv = academy.companyPoints.entries.joinToString(";") { "${it.key.name}=${it.value}" },
+            streamersCsv = academy.streamers.entries.joinToString(";") { "${it.key.name}=${it.value.joinToString(",")}" },
+            recentDilemmasCsv = academy.recentDilemmas.joinToString(","),
             campusCsv = academy.campus.entries.joinToString(";") { "${it.key.name}=${it.value}" },
             classSizesCsv = academy.classSizes.entries.joinToString(";") { "${it.key}=${it.value}" },
             projectsCsv = academy.projects.joinToString(";") { "${it.building.name}=${it.toTier}:${it.weeksLeft}" },
@@ -103,6 +107,10 @@ class AcademyRepository(private val dao: AcademyDao) {
             boardAdjourned = boardAdjourned,
             appointmentsPending = appointmentsPending,
             squadLeadersPending = squadLeadersPending,
+            sortingPending = sortingPending,
+            companyPoints = pairs(companyPointsCsv).mapNotNull { (k, v) -> (Company.entries.firstOrNull { it.name == k } ?: return@mapNotNull null) to (v.toIntOrNull() ?: 0) }.toMap(),
+            streamers = pairs(streamersCsv).mapNotNull { (k, v) -> (Company.entries.firstOrNull { it.name == k } ?: return@mapNotNull null) to v.split(",").mapNotNull { it.toIntOrNull() } }.toMap(),
+            recentDilemmas = recentDilemmasCsv.split(",").filter { it.isNotBlank() },
             classSizes = pairs(classSizesCsv).mapNotNull { (k, v) -> (k.toIntOrNull() ?: return@mapNotNull null) to (v.toIntOrNull() ?: return@mapNotNull null) }.toMap(),
             campus = pairs(campusCsv).mapNotNull { (k, v) ->
                 val b = Building.entries.firstOrNull { it.name == k } ?: return@mapNotNull null
