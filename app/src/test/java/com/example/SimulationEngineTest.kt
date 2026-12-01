@@ -1,0 +1,166 @@
+package com.example
+
+import com.example.domain.AcademyActions
+import com.example.domain.AcademySimulationEngine
+import com.example.domain.Dilemmas
+import com.example.domain.StarterAcademy
+import com.example.domain.model.AcademyState
+import com.example.domain.model.Attribute
+import com.example.domain.model.Billet
+import com.example.domain.model.ClassYear
+import com.example.domain.model.GameState
+import com.example.domain.model.Pillar
+import com.example.domain.model.Rigor
+import com.example.domain.model.Semester
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SimulationEngineTest {
+
+    private fun fresh(seed: Long = 42L) = StarterAcademy.create(seed)
+
+    /** Advances, settling any dilemma with its first affordable free option. */
+    private fun play(s0: GameState, weeks: Int): GameState {
+        var s = s0
+        repeat(weeks) {
+            if (s.academy.pendingDilemmaId != null) {
+                val d = Dilemmas.decode(s.academy.pendingDilemmaId, s)!!
+                val idx = d.dilemma.choices.indexOfFirst { it.cost == 0 }
+                s = (AcademyActions.resolveDilemma(s, idx) as AcademyActions.Outcome.Ok).state
+            }
+            s = AcademySimulationEngine.resolveWeek(s).state
+        }
+        return s
+    }
+
+    @Test fun `starter academy has four full classes and seated billets`() {
+        val s = fresh()
+        ClassYear.entries.forEach { y -> assertEquals(StarterAcademy.CADETS_PER_CLASS, s.cadets.count { it.classYear == y }) }
+        assertEquals(Billet.entries.size, s.academy.billets.size)
+        assertEquals(1, s.academy.turn)
+    }
+
+    @Test fun `same seed resolves to the same week`() {
+        val a = AcademySimulationEngine.resolveWeek(fresh(7)).state
+        val b = AcademySimulationEngine.resolveWeek(fresh(7)).state
+        assertEquals(a, b)
+    }
+
+    @Test fun `week advances and treasury follows the ledger`() {
+        val s = fresh()
+        val ledger = AcademySimulationEngine.ledger(s)
+        val next = AcademySimulationEngine.resolveWeek(s).state
+        assertEquals(2, next.academy.week)
+        assertEquals(s.academy.treasury + ledger.net, next.academy.treasury)
+    }
+
+    @Test fun `curriculum hours trained raise matching attributes`() {
+        var s = fresh()
+        Pillar.entries.forEach { s = AcademyActions.setHours(s, it, 0) }
+        s = AcademyActions.setHours(s, Pillar.PHYSICAL_READINESS, 10)
+        val before = s.cadets.associate { it.id to it }
+        val after = AcademySimulationEngine.resolveWeek(s).state
+        after.cadets.forEach { c ->
+            val b = before[c.id] ?: return@forEach
+            assertTrue(c.fitness > b.fitness)
+            assertEquals(b.academics, c.academics, 1e-9)
+        }
+    }
+
+    @Test fun `hours are capped per pillar and in total`() {
+        var s = fresh()
+        s = AcademyActions.setHours(s, Pillar.TACTICAL_COMMAND, 99)
+        assertEquals(5, s.curriculum.hoursFor(Pillar.TACTICAL_COMMAND)) // 20 hours already used elsewhere
+        s = AcademyActions.setHours(s, Pillar.STRATEGY_ETHICS, 0)
+        s = AcademyActions.setHours(s, Pillar.TACTICAL_COMMAND, 99)
+        assertEquals(10, s.curriculum.hoursFor(Pillar.TACTICAL_COMMAND))
+        Pillar.entries.forEach { s = AcademyActions.setHours(s, it, 10) }
+        assertTrue(s.curriculum.totalHours <= 25)
+    }
+
+    @Test fun `demanding rigor tires the corps more than relaxed`() {
+        val relaxed = play(AcademyActions.setRigor(fresh(), Rigor.RELAXED), 6)
+        val demanding = play(AcademyActions.setRigor(fresh(), Rigor.DEMANDING), 6)
+        assertTrue(demanding.corpsFatigue > relaxed.corpsFatigue + 10)
+    }
+
+    @Test fun `mentoring spends a session and cannot repeat on the same cadet`() {
+        val s = fresh()
+        val id = s.cadets.first().id
+        val ok = AcademyActions.mentor(s, id, Attribute.TACTICS) as AcademyActions.Outcome.Ok
+        assertEquals(AcademyState.MENTORSHIPS_PER_WEEK - 1, ok.state.academy.mentorshipsLeft)
+        assertTrue(ok.state.cadet(id)!!.tactics > s.cadet(id)!!.tactics)
+        assertTrue(AcademyActions.mentor(ok.state, id, Attribute.FITNESS) is AcademyActions.Outcome.Refused)
+    }
+
+    @Test fun `plebes cannot hold billets and one cadet holds one billet`() {
+        val s = fresh()
+        val plebe = s.cadets.first { it.classYear == ClassYear.PLEBE }
+        assertTrue(AcademyActions.appoint(s, Billet.FIRST_CAPTAIN, plebe.id) is AcademyActions.Outcome.Refused)
+        val co = s.academy.billets.getValue(Billet.ALPHA_CO)
+        val r = AcademyActions.appoint(s, Billet.FIRST_CAPTAIN, co) as AcademyActions.Outcome.Ok
+        assertEquals(co, r.state.academy.billets[Billet.FIRST_CAPTAIN])
+        assertNull(r.state.academy.billets[Billet.ALPHA_CO])
+    }
+
+    @Test fun `fall rolls into spring after week twelve`() {
+        val s = play(fresh(), 12)
+        assertEquals(Semester.SPRING, s.academy.semester)
+        assertEquals(1, s.academy.week)
+    }
+
+    @Test fun `a full year commissions the firsties and brings in plebes`() {
+        val s0 = fresh()
+        val s = play(s0, 24)
+        assertEquals(2, s.academy.year)
+        assertEquals(Semester.FALL, s.academy.semester)
+        assertEquals(1, s.academy.week)
+        assertTrue(s.alumni.isNotEmpty())
+        assertEquals(s.alumni.size, s.academy.commissionedTotal)
+        assertEquals(1, s.alumni.count { it.classRank == 1 })
+        assertTrue(s.cadets.none { c -> s.alumni.any { it.id.endsWith("_" + c.id) } })
+        assertTrue(s.cadets.count { it.classYear == ClassYear.PLEBE } >= 12)
+        // Ids stay unique after intake
+        assertEquals(s.cadets.size, s.cadets.map { it.id }.toSet().size)
+        // Billets no longer point at graduates, and acting leaders fill them
+        assertTrue(s.academy.billets.values.all { id -> s.cadets.any { it.id == id } })
+        assertEquals(Billet.entries.size, s.academy.billets.size)
+        assertTrue(s.academy.billets.values.all { id -> s.cadet(id)!!.classYear == ClassYear.FIRSTIE })
+    }
+
+    @Test fun `cadets grow over a year`() {
+        val s0 = fresh()
+        val s = play(s0, 23)
+        val pairs = s.cadets.mapNotNull { c -> s0.cadet(c.id)?.let { it to c } }
+        val avgGain = pairs.map { (a, b) -> b.overall - a.overall }.average()
+        assertTrue("average gain $avgGain", avgGain > 5)
+    }
+
+    @Test fun `every dilemma has a free option and resolves`() {
+        val s = fresh()
+        Dilemmas.all.forEach { d ->
+            assertTrue(d.id, d.choices.any { it.cost == 0 })
+            val cadet = d.pickCadet?.invoke(s, kotlin.random.Random(1))
+            val id = if (cadet != null) "${d.id}:${cadet.id}" else d.id
+            val pending = s.copy(academy = s.academy.copy(pendingDilemmaId = id))
+            d.choices.indices.forEach { i ->
+                val r = AcademyActions.resolveDilemma(pending, i)
+                assertTrue("${d.id}[$i]", r is AcademyActions.Outcome.Ok)
+                assertNull((r as AcademyActions.Outcome.Ok).state.academy.pendingDilemmaId)
+            }
+        }
+    }
+
+    @Test fun `a long career stays stable`() {
+        val s = play(fresh(3), 24 * 5)
+        assertEquals(6, s.academy.year)
+        assertFalse(s.cadets.isEmpty())
+        assertNotNull(s.alumni.firstOrNull())
+        assertTrue(s.academy.prestige in 0..1000)
+        assertTrue(s.cadets.all { c -> Attribute.entries.all { c.attr(it) in 0.0..100.0 } })
+    }
+}

@@ -1,0 +1,321 @@
+package com.example.domain
+
+import com.example.domain.model.AcademyState
+import com.example.domain.model.Alumnus
+import com.example.domain.model.Attribute
+import com.example.domain.model.Billet
+import com.example.domain.model.Branch
+import com.example.domain.model.Cadet
+import com.example.domain.model.ClassYear
+import com.example.domain.model.Company
+import com.example.domain.model.Curriculum
+import com.example.domain.model.GameState
+import com.example.domain.model.Pillar
+import com.example.domain.model.ReportLine
+import com.example.domain.model.ReportTone
+import com.example.domain.model.Rigor
+import com.example.domain.model.Semester
+import com.example.domain.model.WeeklyReport
+import kotlin.math.roundToInt
+import kotlin.random.Random
+
+/**
+ * The weekly turn. Pure and deterministic: the same state always resolves to the same next state,
+ * because all randomness comes from the academy's saved seed.
+ */
+object AcademySimulationEngine {
+
+    // ---- Economy ----
+    const val BASE_APPROPRIATION = 5_500
+    const val APPROPRIATION_PER_PRESTIGE = 8
+    const val FACULTY_PAYROLL = 3_000
+    const val UPKEEP_PER_CADET = 55
+    const val COST_PER_HOUR = 28
+    const val COMMISSIONING_GRANT = 800
+
+    // ---- Development ----
+    const val GROWTH_PER_HOUR = 0.15
+    const val DEMERIT_LIMIT = 15
+    const val PROBATION_SCORE = 30.0
+
+    data class TurnResult(val state: GameState, val report: WeeklyReport)
+
+    data class Ledger(val appropriation: Int, val payroll: Int, val upkeep: Int, val curriculum: Int) {
+        val net: Int get() = appropriation - payroll - upkeep - curriculum
+    }
+
+    fun rigorCost(r: Rigor) = when (r) { Rigor.RELAXED -> 0.85; Rigor.STANDARD -> 1.0; Rigor.DEMANDING -> 1.3 }
+
+    fun ledger(state: GameState): Ledger = Ledger(
+        appropriation = BASE_APPROPRIATION + state.academy.prestige * APPROPRIATION_PER_PRESTIGE,
+        payroll = FACULTY_PAYROLL,
+        upkeep = UPKEEP_PER_CADET * state.cadets.size,
+        curriculum = (state.curriculum.totalHours * COST_PER_HOUR * rigorCost(state.curriculum.rigor)).roundToInt()
+    )
+
+    /** Hours of training each attribute receives from the curriculum, before modifiers. */
+    fun attributeHours(c: Curriculum): Map<Attribute, Double> {
+        val out = Attribute.entries.associateWith { 0.0 }.toMutableMap()
+        Pillar.entries.forEach { p -> p.trains.forEach { (a, w) -> out[a] = out.getValue(a) + c.hoursFor(p) * w } }
+        return out
+    }
+
+    /** Slows growth as an attribute nears its ceiling. */
+    fun headroom(v: Double) = (1.08 - v / 100.0).coerceIn(0.05, 1.0)
+
+    /** Weekly load on a cadet from the timetable. */
+    fun load(c: Curriculum) = c.totalHours * c.rigor.fatigue
+
+    /** Where corps fatigue settles if this curriculum runs for a while (for an average-fitness cadet). */
+    fun projectedFatigue(c: Curriculum, fitness: Double = 45.0): Double =
+        ((load(c) * 0.9 * fitnessStrain(fitness) - 15.0) / 0.25).coerceIn(0.0, 100.0)
+
+    private fun fitnessStrain(fitness: Double) = 1.2 - fitness / 200.0
+
+    /** Weekly gain for one attribute of one cadet. */
+    fun growth(cadet: Cadet, a: Attribute, hours: Double, rigor: Rigor): Double {
+        val fatigueFactor = 1.0 - cadet.fatigue / 200.0
+        val moraleFactor = 0.75 + cadet.morale / 400.0
+        return hours * GROWTH_PER_HOUR * rigor.growth * cadet.potential * fatigueFactor * moraleFactor * headroom(cadet.attr(a))
+    }
+
+    fun resolveWeek(input: GameState): TurnResult {
+        val rng = Random(input.academy.rngSeed xor (input.academy.turn.toLong() * 0x9E3779B97F4A7C15uL.toLong()))
+        val lines = mutableListOf<ReportLine>()
+        val start = input.academy
+        var academy = start
+        val curriculum = input.curriculum
+        val attrHours = attributeHours(curriculum)
+
+        // 1) Treasury
+        val ledger = ledger(input)
+        academy = academy.copy(treasury = academy.treasury + ledger.net)
+
+        // 2) Leadership billets
+        val billetHolders = academy.billets.mapNotNull { (b, id) -> input.cadet(id)?.let { b to it } }.toMap()
+        val firstCaptain = billetHolders[Billet.FIRST_CAPTAIN]
+        val fcMorale = firstCaptain?.let { (it.leadership - 50) / 8 } ?: -2.0
+        val fcHonor = firstCaptain?.let { (it.leadership - 50) / 10 } ?: -2.0
+        val companyLead = Company.entries.associateWith { co ->
+            billetHolders.entries.firstOrNull { it.key.company == co }?.value?.let { (it.leadership - 50) / 10 } ?: -3.0
+        }
+        val billetIds = billetHolders.values.map { it.id }.toSet()
+
+        // 3) Cadet development, fatigue, morale, conduct
+        var incidents = 0
+        val resigned = mutableListOf<Cadet>()
+        val separated = mutableListOf<Cadet>()
+        val developed = input.cadets.mapNotNull { c0 ->
+            var c = c0
+            Attribute.entries.forEach { a -> c = c.withAttr(a, c.attr(a) + growth(c0, a, attrHours.getValue(a), curriculum.rigor)) }
+            if (c.id in billetIds) c = c.withAttr(Attribute.LEADERSHIP, c.leadership + 0.35 * c.potential * headroom(c.leadership))
+
+            val fatigue = c.fatigue + load(curriculum) * 0.9 * fitnessStrain(c.fitness) - 0.25 * c.fatigue - 15.0
+            c = c.copy(fatigue = fatigue.coerceIn(0.0, 100.0))
+
+            val target = 62.0 + (academy.honor - 50) * 0.15 + fcMorale + companyLead.getValue(c.company) -
+                c.fatigue * 0.35 - (if (c.onProbation) 8.0 else 0.0)
+            val morale = c.morale + (target - c.morale) * 0.2 + rng.nextDouble(-2.0, 2.0)
+            c = c.copy(morale = morale.coerceIn(0.0, 100.0))
+
+            val pIncident = ((60 - c.discipline) * 0.004 + (50 - c.morale) * 0.003 + if (c.fatigue > 70) 0.02 else 0.0).coerceIn(0.0, 0.3)
+            if (rng.nextDouble() < pIncident) {
+                incidents++
+                c = c.copy(demerits = c.demerits + 2 + rng.nextInt(3))
+            }
+            when {
+                c.demerits >= DEMERIT_LIMIT -> { separated += c; null }
+                c.morale < 20 && rng.nextInt(100) < 15 -> { resigned += c; null }
+                else -> c
+            }
+        }
+        if (incidents > 0) lines += ReportLine(if (incidents > 4) ReportTone.WARN else ReportTone.NEUTRAL,
+            "$incidents conduct ${if (incidents == 1) "report" else "reports"} filed by the Tactical Officers.")
+        separated.forEach { lines += ReportLine(ReportTone.BAD, "${it.formalName} (${it.classYear.title}) was separated after reaching $DEMERIT_LIMIT demerits.") }
+        resigned.forEach { lines += ReportLine(ReportTone.BAD, "${it.formalName} (${it.classYear.title}) resigned, citing low morale.") }
+        var cadets = developed
+        val departed = (separated + resigned).map { it.id }.toSet()
+        if (departed.isNotEmpty()) {
+            val vacated = academy.billets.filterValues { it in departed }.keys
+            vacated.forEach { lines += ReportLine(ReportTone.WARN, "The ${it.title} billet is now vacant.") }
+            academy = academy.copy(billets = academy.billets.filterValues { it !in departed })
+        }
+
+        // 4) Honor
+        val avgDiscipline = cadets.averageOf { it.discipline }
+        val honorTarget = 50 + curriculum.hoursFor(Pillar.DRILL_HONOR) * 2.5 + (avgDiscipline - 45) * 0.5 + fcHonor
+        val honor = academy.honor + (honorTarget - academy.honor) * 0.08 - incidents * 0.4
+        academy = academy.copy(honor = honor.coerceIn(0.0, 100.0))
+        val prestigeDrift = when { academy.honor >= 75 -> 1; academy.honor < 40 -> -1; else -> 0 }
+        academy = academy.copy(prestige = (academy.prestige + prestigeDrift).coerceIn(0, 1000))
+
+        var alumni = input.alumni
+        var title = "Weekly Command Briefing"
+
+        // 5) Milestones
+        if (academy.week == AcademyState.MIDTERM_WEEK) {
+            title = "Midterm Inspection"
+            val score = avgDiscipline * 0.6 + academy.honor * 0.4
+            val delta = ((score - 55) / 2).roundToInt().coerceIn(-15, 20)
+            academy = academy.copy(prestige = (academy.prestige + delta).coerceIn(0, 1000))
+            lines += ReportLine(ReportTone.CEREMONY, "Midterm Inspection scored ${score.roundToInt()}. Prestige ${Dilemmas.signed(delta)}.")
+        }
+        if (academy.week == AcademyState.WEEKS_PER_SEMESTER) {
+            title = "${academy.semester.label} Final Examinations"
+            val exam = finals(cadets, rng)
+            cadets = exam.cadets
+            lines += exam.lines
+            academy = academy.copy(prestige = (academy.prestige + exam.prestigeDelta).coerceIn(0, 1000))
+            if (academy.semester == Semester.SPRING) {
+                title = "Commissioning Week"
+                val grad = commission(academy, cadets, alumni, rng)
+                academy = grad.academy
+                cadets = grad.cadets
+                alumni = grad.alumni
+                lines += grad.lines
+            }
+        }
+
+        // 6) Advance the calendar
+        academy = when {
+            academy.week < AcademyState.WEEKS_PER_SEMESTER -> academy.copy(week = academy.week + 1)
+            academy.semester == Semester.FALL -> academy.copy(semester = Semester.SPRING, week = 1)
+            else -> academy.copy(year = academy.year + 1, semester = Semester.FALL, week = 1)
+        }
+        if (academy.week == 1) cadets = cadets.map { it.copy(demerits = 0) }
+        academy = academy.copy(mentorshipsLeft = AcademyState.MENTORSHIPS_PER_WEEK, rngSeed = rng.nextLong())
+
+        val next = GameState(academy, curriculum, cadets, alumni)
+        // 7) A dilemma for the coming week (not during the first week of a term)
+        if (academy.pendingDilemmaId == null && academy.week > 1) {
+            Dilemmas.roll(next, rng)?.let { id ->
+                val p = Dilemmas.decode(id, next)
+                if (p != null) lines += ReportLine(ReportTone.WARN, "On your desk: ${p.dilemma.title}.")
+                academy = academy.copy(pendingDilemmaId = id)
+            }
+        }
+
+        lines.add(0, ReportLine(if (ledger.net >= 0) ReportTone.NEUTRAL else ReportTone.WARN,
+            "Treasury ${Dilemmas.signed(ledger.net)}: appropriation ${ledger.appropriation}, payroll ${ledger.payroll}, upkeep ${ledger.upkeep}, curriculum ${ledger.curriculum}."))
+
+        val report = WeeklyReport(
+            turn = start.turn,
+            title = "$title · ${start.dateLabel}",
+            lines = lines,
+            treasuryDelta = academy.treasury - start.treasury,
+            prestigeDelta = academy.prestige - start.prestige,
+            honorDelta = academy.honor - start.honor
+        )
+        return TurnResult(next.copy(academy = academy), report)
+    }
+
+    /**
+     * A cadet's expected exam mark: academics, judged against what their class year is expected to know
+     * (seniors sit harder papers), minus a penalty for exhaustion.
+     */
+    fun examScore(c: Cadet): Double = c.academics - c.classYear.ordinal * 6.0 - (if (c.fatigue > 60) 8.0 else 0.0)
+
+    const val DEANS_LIST_SCORE = 62.0
+
+    private data class ExamResult(val cadets: List<Cadet>, val lines: List<ReportLine>, val prestigeDelta: Int)
+
+    private fun finals(cadets: List<Cadet>, rng: Random): ExamResult {
+        if (cadets.isEmpty()) return ExamResult(cadets, emptyList(), 0)
+        var deansList = 0
+        var newProbation = 0
+        var dismissed = 0
+        var cleared = 0
+        val after = cadets.mapNotNull { c ->
+            val score = examScore(c) + rng.nextDouble(-8.0, 8.0)
+            when {
+                score < PROBATION_SCORE && c.onProbation -> { dismissed++; null }
+                score < PROBATION_SCORE -> { newProbation++; c.copy(onProbation = true) }
+                else -> {
+                    if (score >= DEANS_LIST_SCORE) deansList++
+                    if (c.onProbation) cleared++
+                    c.copy(onProbation = false)
+                }
+            }
+        }
+        val avg = cadets.averageOf { it.academics }
+        val delta = ((avg - 45) / 2).roundToInt().coerceIn(-10, 15)
+        val lines = mutableListOf(ReportLine(ReportTone.CEREMONY, "Final examinations: corps average ${avg.roundToInt()}. Prestige ${Dilemmas.signed(delta)}."))
+        if (deansList > 0) lines += ReportLine(ReportTone.GOOD, "$deansList ${if (deansList == 1) "cadet" else "cadets"} named to the Dean's List.")
+        if (cleared > 0) lines += ReportLine(ReportTone.GOOD, "$cleared ${if (cleared == 1) "cadet" else "cadets"} cleared academic probation.")
+        if (newProbation > 0) lines += ReportLine(ReportTone.WARN, "$newProbation ${if (newProbation == 1) "cadet" else "cadets"} placed on academic probation.")
+        if (dismissed > 0) lines += ReportLine(ReportTone.BAD, "$dismissed ${if (dismissed == 1) "cadet" else "cadets"} failed a second term on probation and left the academy.")
+        return ExamResult(after, lines, delta)
+    }
+
+    private data class GradResult(val academy: AcademyState, val cadets: List<Cadet>, val alumni: List<Alumnus>, val lines: List<ReportLine>)
+
+    private fun commission(academy: AcademyState, cadets: List<Cadet>, alumni: List<Alumnus>, rng: Random): GradResult {
+        val lines = mutableListOf<ReportLine>()
+        val firsties = cadets.filter { it.classYear == ClassYear.FIRSTIE }.sortedByDescending { it.overall }
+        val honorCut = (firsties.size / 10).coerceAtLeast(1)
+        val firstCaptainId = academy.billets[Billet.FIRST_CAPTAIN]
+        val graduates = firsties.mapIndexed { i, c ->
+            val honors = buildList {
+                if (i == 0) add("Distinguished Graduate") else if (i < honorCut + 1) add("Honor Graduate")
+                if (c.id == firstCaptainId) add("First Captain")
+            }.joinToString(" · ")
+            Alumnus(
+                id = "a${academy.year}_${c.id}",
+                name = c.fullName,
+                gradYear = academy.year,
+                overall = c.overall.roundToInt(),
+                branch = c.bestBranch,
+                classRank = i + 1,
+                honors = honors
+            )
+        }
+        val quality = if (graduates.isEmpty()) 0.0 else graduates.map { it.overall }.average()
+        val prestigeGain = (graduates.size * ((quality - 50) / 6)).roundToInt().coerceIn(-20, 60)
+        val grant = graduates.size * COMMISSIONING_GRANT
+        lines += ReportLine(ReportTone.CEREMONY, "The Class of Year ${academy.year} commissioned ${graduates.size} officers into Aegis Command (average ${quality.roundToInt()}).")
+        graduates.firstOrNull()?.let { lines += ReportLine(ReportTone.CEREMONY, "Distinguished Graduate: ${it.name}, ${it.branch.title}.") }
+        Branch.entries.forEach { b ->
+            val n = graduates.count { it.branch == b }
+            if (n > 0) lines += ReportLine(ReportTone.NEUTRAL, "$n to ${b.title}.")
+        }
+        lines += ReportLine(ReportTone.GOOD, "Aegis Command commissioning grant +$grant. Prestige ${Dilemmas.signed(prestigeGain)}.")
+
+        val remaining = cadets.filter { it.classYear != ClassYear.FIRSTIE }.map { it.copy(classYear = it.classYear.next ?: it.classYear) }
+        val prestige = (academy.prestige + prestigeGain).coerceIn(0, 1000)
+        val intake = CadetFactory.intakeSize(prestige)
+        val quality0 = CadetFactory.intakeQuality(prestige)
+        val counts = Company.entries.associateWith { co -> remaining.count { it.company == co } }.toMutableMap()
+        val nextId = (cadets.mapNotNull { it.id.removePrefix("c").toIntOrNull() }.maxOrNull() ?: 0) + 1
+        val plebes = List(intake) { i ->
+            val co = counts.minBy { it.value }.key
+            counts[co] = counts.getValue(co) + 1
+            CadetFactory.create(rng, "c${nextId + i}", ClassYear.PLEBE, co, quality0)
+        }
+        lines += ReportLine(ReportTone.GOOD, "$intake new plebes reported for Year ${academy.year + 1}. Classes moved up.")
+        val graduatedIds = firsties.map { it.id }.toSet()
+        val billets = academy.billets.filterValues { it !in graduatedIds }.toMutableMap()
+        // Fill billets the graduates left with acting leaders from the new First Class.
+        val newFirsties = remaining.filter { it.classYear == ClassYear.FIRSTIE && !it.onProbation }.sortedByDescending { it.leadership }
+        val acting = mutableListOf<String>()
+        Billet.entries.filter { it !in billets }.forEach { b ->
+            newFirsties.firstOrNull { c -> (b.company == null || c.company == b.company) && c.id !in billets.values }?.let {
+                billets[b] = it.id
+                acting += "${it.formalName} (${b.title})"
+            }
+        }
+        if (acting.isNotEmpty()) lines += ReportLine(ReportTone.NEUTRAL, "Acting appointments: ${acting.joinToString()}. Review them in the Corps tab.")
+        return GradResult(
+            academy = academy.copy(
+                treasury = academy.treasury + grant,
+                prestige = prestige,
+                commissionedTotal = academy.commissionedTotal + graduates.size,
+                billets = billets
+            ),
+            cadets = remaining + plebes,
+            alumni = alumni + graduates,
+            lines = lines
+        )
+    }
+
+    private inline fun List<Cadet>.averageOf(f: (Cadet) -> Double) = if (isEmpty()) 0.0 else sumOf(f) / size
+}
