@@ -28,6 +28,8 @@ import kotlin.math.sin
 const val FIGURE_ASPECT = 2.4f
 /** Where the top of the head sits, as a fraction of figure height. */
 const val HEAD_TOP = 0.065f
+/** Breast pocket centers, from the figure's middle. */
+private const val PARADE_POCKET_DX = 0.105f
 
 /** Everything about how one cadet is dressed: the academy's uniform, their rank and which uniform they wear. */
 data class CadetLook(
@@ -127,10 +129,17 @@ fun DrawScope.drawCadetFigure(box: Rect, cadet: Cadet, look: CadetLook) {
         for (l in listOf(true, false)) drawCamo(sleeve(l), u.fieldPattern, cadet.faceSeed + if (l) 3 else 5, W)
         drawCamo(torso, u.fieldPattern, cadet.faceSeed + 7, W)
     } else {
-        for (l in listOf(true, false)) drawPath(sleeve(l), if (l) coat else coatShade)
+        // Soft shading: light falls from the viewer's left, so the far side of the coat eases darker
+        for (l in listOf(true, false)) drawPath(sleeve(l), if (l) coat else lerp(coat, coatShade, 0.45f))
         drawPath(torso, coat)
-        // Right-hand shading for depth
-        clipPath(torso) { drawRect(coatShade.copy(alpha = 0.45f), Offset(x(0.62f), y(0.18f)), Size(W * 0.2f, H * 0.3f)) }
+        clipPath(torso) {
+            drawRect(
+                androidx.compose.ui.graphics.Brush.horizontalGradient(
+                    listOf(Color.Transparent, coatShade.copy(alpha = 0.5f)), startX = x(0.56f), endX = x(0.80f)
+                ),
+                Offset(x(0.5f), y(0.18f)), Size(W * 0.32f, H * 0.3f)
+            )
+        }
     }
 
     // Hands
@@ -207,6 +216,20 @@ private fun DrawScope.drawParadeDetails(box: Rect, cadet: Cadet, look: CadetLook
     drawRect(beltColor, Offset(x(0.315f), y(0.415f)), Size(W * 0.37f, H * 0.022f))
     drawRect(Brass, Offset(x(0.465f), y(0.413f)), Size(W * 0.07f, H * 0.026f))
 
+    // Breast pockets: pointed flaps with a small button, pocket seams below
+    for (s in listOf(-1f, 1f)) {
+        val pcx = 0.5f + s * PARADE_POCKET_DX
+        val seam = lerp(Color(u.coat.argb), Color.Black, 0.28f)
+        drawRect(seam, Offset(x(pcx - 0.058f), y(0.279f)), Size(W * 0.116f, H * 0.056f), style = Stroke(W * 0.005f))
+        val flap = Path().apply {
+            moveTo(x(pcx - 0.062f), y(0.265f)); lineTo(x(pcx + 0.062f), y(0.265f))
+            lineTo(x(pcx + 0.062f), y(0.279f)); lineTo(x(pcx), y(0.287f)); lineTo(x(pcx - 0.062f), y(0.279f)); close()
+        }
+        drawPath(flap, lerp(Color(u.coat.argb), Color.Black, 0.08f))
+        drawPath(flap, seam, style = Stroke(W * 0.005f))
+        drawButton(Offset(x(pcx), y(0.279f)), W * 0.011f, button, false)
+    }
+
     drawParadeAwards(box, cadet)
 
     // Officer's sash: around the waist, knotted at the left hip with tassels
@@ -257,15 +280,29 @@ private fun DrawScope.drawFieldDetails(box: Rect, look: CadetLook) {
         drawLine(shade, Offset(x(0.5f + s * 0.12f - 0.065f), y(0.283f)), Offset(x(0.5f + s * 0.12f + 0.065f), y(0.283f)), strokeWidth = W * 0.006f)
     }
     drawRect(Color(0xFF2F332E), Offset(x(0.565f), y(0.255f)), Size(W * 0.11f, H * 0.011f))
-    // Rank tab on the chest: small black chevrons
-    val cy0 = 0.338f
-    drawRect(Color.Black.copy(alpha = 0.15f), Offset(x(0.47f), y(cy0 - 0.008f)), Size(W * 0.06f, H * 0.04f))
-    repeat(look.rank.chevrons.coerceAtMost(4)) { i ->
-        val cy = cy0 + i * 0.008f
-        val p = Path().apply { moveTo(x(0.478f), y(cy)); lineTo(x(0.5f), y(cy + 0.007f)); lineTo(x(0.522f), y(cy)) }
-        drawPath(p, Color(0xFF1B1B1D), style = Stroke(W * 0.007f))
+    // Rank tab on the chest: a solid tab with bold black chevrons, readable at a glance
+    val tabTop = 0.296f
+    val tabH = 0.052f
+    val ink = Color(0xFF151614)
+    drawRoundRect(Color(0xFFC9C3A8), Offset(x(0.455f), y(tabTop)), Size(W * 0.09f, H * tabH), androidx.compose.ui.geometry.CornerRadius(W * 0.008f))
+    drawRoundRect(ink.copy(alpha = 0.6f), Offset(x(0.455f), y(tabTop)), Size(W * 0.09f, H * tabH), androidx.compose.ui.geometry.CornerRadius(W * 0.008f), style = Stroke(W * 0.004f))
+    val n = look.rank.chevrons
+    val extraMark = look.rank == CadetRank.LIEUTENANT || look.rank == CadetRank.FIRST_CAPTAIN
+    val step = 0.0095f
+    val stackH = (n - 1).coerceAtLeast(0) * step + 0.008f + if (extraMark) 0.011f else 0f
+    var cy = tabTop + (tabH - stackH) / 2f + if (look.rank == CadetRank.FIRST_CAPTAIN) 0.011f else 0f
+    if (look.rank == CadetRank.FIRST_CAPTAIN) drawStar(Offset(x(0.5f), y(cy - 0.007f)), W * 0.012f, ink)
+    repeat(n) {
+        val p = Path().apply { moveTo(x(0.468f), y(cy)); lineTo(x(0.5f), y(cy + 0.008f)); lineTo(x(0.532f), y(cy)) }
+        drawPath(p, ink, style = Stroke(W * 0.01f))
+        cy += step
     }
-    if (look.rank.chevrons == 0) drawCircle(Color(0xFF1B1B1D), radius = W * 0.008f, center = Offset(x(0.5f), y(cy0 + 0.012f)))
+    if (look.rank == CadetRank.LIEUTENANT) drawLine(ink, Offset(x(0.47f), y(cy + 0.004f)), Offset(x(0.53f), y(cy + 0.004f)), strokeWidth = W * 0.01f)
+    if (n == 0) {
+        // Cadet Private: the academy disc
+        drawCircle(ink, radius = W * 0.014f, center = Offset(x(0.5f), y(tabTop + tabH / 2)), style = Stroke(W * 0.006f))
+        drawCircle(ink, radius = W * 0.005f, center = Offset(x(0.5f), y(tabTop + tabH / 2)))
+    }
     // Rigger's belt
     drawRect(Color(0xFF1E201D), Offset(x(0.315f), y(0.42f)), Size(W * 0.37f, H * 0.018f))
     drawRect(Color(0xFF55585A), Offset(x(0.48f), y(0.419f)), Size(W * 0.04f, H * 0.02f))
@@ -477,23 +514,23 @@ private fun DrawScope.drawParadeAwards(box: Rect, cadet: Cadet) {
     val ribbons = RIBBON_ORDER.filter { cadet.holds(it) }
     // Ribbon proportions follow Aegis Ops: about a fifth of a head wide and 3.5 times wider than tall
     val rw = W * 0.042f; val rh = H * 0.005f; val gap = W * 0.0028f; val gapY = H * 0.0015f
-    val baseY = y(0.258f)
+    val baseY = y(0.262f)
     ribbons.chunked(3).forEachIndexed { row, chunk ->
         val rowW = chunk.size * rw + (chunk.size - 1) * gap
-        val left = x(0.672f) - rowW / 2
+        val left = x(0.5f + PARADE_POCKET_DX) - rowW / 2
         chunk.forEachIndexed { i, a ->
             drawRibbonBar(Offset(left + i * (rw + gap), baseY - (row + 1) * (rh + gapY)), Size(rw, rh), a, cadet.awards[a] ?: 0)
         }
     }
-    // Skill badges pinned below the rack
+    // Skill badges pinned on the left pocket, below the flap
     val badges = BADGE_ORDER.filter { cadet.holds(it) }
     badges.forEachIndexed { i, a ->
-        val cx = x(0.672f) + (i - (badges.size - 1) / 2f) * W * 0.04f
-        drawBadge(Offset(cx, y(0.268f)), W * 0.014f, a, cadet.awards[a] ?: 1)
+        val cx = x(0.5f + PARADE_POCKET_DX) + (i - (badges.size - 1) / 2f) * W * 0.036f
+        drawBadge(Offset(cx, y(0.298f)), W * 0.013f, a, cadet.awards[a] ?: 1)
     }
     // Unit award on the right breast (viewer's left), in a brass frame
     if (cadet.holds(Award.HONOR_COMPANY)) {
-        val tl = Offset(x(0.328f) - rw / 2, baseY - rh - gapY)
+        val tl = Offset(x(0.5f - PARADE_POCKET_DX) - rw / 2, baseY - rh - gapY)
         drawRect(Brass, Offset(tl.x - W * 0.004f, tl.y - W * 0.004f), Size(rw + W * 0.008f, rh + W * 0.008f))
         drawRibbonBar(tl, Size(rw, rh), Award.HONOR_COMPANY, 1)
     }
