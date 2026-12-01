@@ -4,36 +4,125 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
-import com.example.ui.theme.MyApplicationTheme
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.domain.model.WeeklyReport
+import com.example.ui.components.AcademyCrest
+import com.example.ui.screens.AcademicsScreen
+import com.example.ui.screens.BriefingDialog
+import com.example.ui.screens.CommandScreen
+import com.example.ui.screens.CorpsScreen
+import com.example.ui.theme.AegisAcademyTheme
+import com.example.ui.viewmodel.AcademyViewModel
 
 class MainActivity : ComponentActivity() {
-  override fun onCreate(savedInstanceState: Bundle?) {
-    super.onCreate(savedInstanceState)
-    enableEdgeToEdge()
-    setContent {
-      MyApplicationTheme {
-        Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-          Greeting(name = "Android", modifier = Modifier.padding(innerPadding))
-        }
-      }
+    private val vm: AcademyViewModel by viewModels()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent { AegisAcademyTheme { AcademyApp(vm) } }
     }
-  }
+}
+
+private enum class Tab(val title: String, val icon: ImageVector) {
+    COMMAND("Command", Icons.Filled.AccountBalance),
+    ACADEMICS("Academics", Icons.AutoMirrored.Filled.MenuBook),
+    CORPS("Corps", Icons.Filled.Groups)
 }
 
 @Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-  Text(text = "Hello $name!", modifier = modifier)
-}
+fun AcademyApp(vm: AcademyViewModel) {
+    val ui by vm.ui.collectAsStateWithLifecycle()
+    var tab by rememberSaveable { mutableStateOf(Tab.COMMAND) }
+    var openReport by remember { mutableStateOf<WeeklyReport?>(null) }
+    val snackbar = remember { SnackbarHostState() }
 
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-  MyApplicationTheme { Greeting("Android") }
+    LaunchedEffect(ui.message) {
+        ui.message?.let {
+            vm.consumeMessage()
+            snackbar.showSnackbar(it)
+        }
+    }
+
+    val game = ui.game
+    if (game == null) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                AcademyCrest(96.dp)
+                Spacer(Modifier.height(16.dp))
+                Text("AEGIS ACADEMY", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.height(16.dp))
+                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+            }
+        }
+        return
+    }
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
+        bottomBar = {
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                Tab.entries.forEach { t ->
+                    NavigationBarItem(
+                        selected = tab == t,
+                        onClick = { tab = t },
+                        icon = { Icon(t.icon, contentDescription = null) },
+                        label = { Text(t.title) },
+                        colors = NavigationBarItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.primaryContainer)
+                    )
+                }
+            }
+        }
+    ) { padding ->
+        when (tab) {
+            Tab.COMMAND -> CommandScreen(
+                game = game,
+                reports = ui.reports,
+                contentPadding = padding,
+                onAdvance = vm::advanceWeek,
+                onResolveDilemma = vm::resolveDilemma,
+                onOpenReport = { openReport = it },
+                onOpenCorps = { tab = Tab.CORPS },
+                onNewCareer = vm::startNewCareer
+            )
+            Tab.ACADEMICS -> AcademicsScreen(game, padding, onSetHours = vm::setHours, onSetRigor = vm::setRigor)
+            Tab.CORPS -> CorpsScreen(game, padding, onMentor = vm::mentor, onAppoint = vm::appoint, onVacate = vm::vacate)
+        }
+    }
+
+    (ui.freshReport ?: openReport)?.let { r ->
+        BriefingDialog(r, onDismiss = { if (ui.freshReport != null) vm.dismissReport() else openReport = null })
+    }
 }

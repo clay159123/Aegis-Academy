@@ -1,0 +1,134 @@
+package com.example.data.local
+
+import com.example.domain.StarterAcademy
+import com.example.domain.model.AcademyState
+import com.example.domain.model.Alumnus
+import com.example.domain.model.Billet
+import com.example.domain.model.Branch
+import com.example.domain.model.Cadet
+import com.example.domain.model.ClassYear
+import com.example.domain.model.Company
+import com.example.domain.model.Curriculum
+import com.example.domain.model.GameState
+import com.example.domain.model.Gender
+import com.example.domain.model.Pillar
+import com.example.domain.model.ReportLine
+import com.example.domain.model.ReportTone
+import com.example.domain.model.Rigor
+import com.example.domain.model.Semester
+import com.example.domain.model.SkinTone
+import com.example.domain.model.WeeklyReport
+
+/** Loads and saves the whole academy on the device. The ViewModel keeps the live copy in memory. */
+class AcademyRepository(private val dao: AcademyDao) {
+
+    /** The saved academy, or a fresh starter academy (saved immediately) on first launch. */
+    suspend fun loadOrCreate(): GameState {
+        val a = dao.academy()
+        if (a != null) return GameState(
+            academy = a.toModel(),
+            curriculum = a.toCurriculum(),
+            cadets = dao.cadets().map { it.toModel() },
+            alumni = dao.alumni().map { it.toModel() }
+        )
+        val fresh = StarterAcademy.create()
+        save(fresh, null)
+        return fresh
+    }
+
+    suspend fun recentReports(limit: Int = 30): List<WeeklyReport> = dao.recentReports(limit).map { it.toModel() }
+
+    suspend fun save(state: GameState, report: WeeklyReport?) {
+        dao.saveAll(
+            academy = state.toEntity(),
+            cadets = state.cadets.map { it.toEntity() },
+            alumni = state.alumni.map { it.toEntity() },
+            report = report?.toEntity()
+        )
+    }
+
+    suspend fun startNewCareer(): GameState {
+        dao.wipe()
+        val fresh = StarterAcademy.create()
+        save(fresh, null)
+        return fresh
+    }
+
+    companion object {
+        inline fun <reified E : Enum<E>> enumOr(name: String, default: E): E =
+            enumValues<E>().firstOrNull { it.name == name } ?: default
+
+        fun GameState.toEntity() = AcademyEntity(
+            year = academy.year,
+            semesterName = academy.semester.name,
+            week = academy.week,
+            treasury = academy.treasury,
+            prestige = academy.prestige,
+            honor = academy.honor,
+            commissionedTotal = academy.commissionedTotal,
+            pendingDilemmaId = academy.pendingDilemmaId,
+            mentorshipsLeft = academy.mentorshipsLeft,
+            billetsCsv = academy.billets.entries.joinToString(";") { "${it.key.name}=${it.value}" },
+            rngSeed = academy.rngSeed,
+            curriculumCsv = curriculum.hours.entries.joinToString(";") { "${it.key.name}=${it.value}" },
+            rigorName = curriculum.rigor.name
+        )
+
+        fun AcademyEntity.toModel() = AcademyState(
+            year = year,
+            semester = enumOr(semesterName, Semester.FALL),
+            week = week,
+            treasury = treasury,
+            prestige = prestige,
+            honor = honor,
+            commissionedTotal = commissionedTotal,
+            pendingDilemmaId = pendingDilemmaId,
+            mentorshipsLeft = mentorshipsLeft,
+            billets = pairs(billetsCsv).mapNotNull { (k, v) -> Billet.entries.firstOrNull { it.name == k }?.let { it to v } }.toMap(),
+            rngSeed = rngSeed
+        )
+
+        fun AcademyEntity.toCurriculum(): Curriculum {
+            val saved = pairs(curriculumCsv).mapNotNull { (k, v) ->
+                val p = Pillar.entries.firstOrNull { it.name == k } ?: return@mapNotNull null
+                p to (v.toIntOrNull() ?: 0)
+            }.toMap()
+            return Curriculum(hours = Pillar.entries.associateWith { saved[it] ?: 0 }, rigor = enumOr(rigorName, Rigor.STANDARD))
+        }
+
+        private fun pairs(csv: String): List<Pair<String, String>> =
+            csv.split(";").filter { "=" in it }.map { it.substringBefore("=") to it.substringAfter("=") }
+
+        fun Cadet.toEntity() = CadetEntity(
+            id, firstName, lastName, gender.name, skinTone.name, faceSeed, hometown, classYear.name, company.name,
+            leadership, tactics, academics, fitness, discipline, morale, fatigue, potential, demerits, onProbation, lastMentoredTurn
+        )
+
+        fun CadetEntity.toModel() = Cadet(
+            id = id, firstName = firstName, lastName = lastName,
+            gender = enumOr(genderName, Gender.MALE), skinTone = enumOr(skinToneName, SkinTone.MEDIUM),
+            faceSeed = faceSeed, hometown = hometown,
+            classYear = enumOr(classYearName, ClassYear.PLEBE), company = enumOr(companyName, Company.ALPHA),
+            leadership = leadership, tactics = tactics, academics = academics, fitness = fitness, discipline = discipline,
+            morale = morale, fatigue = fatigue, potential = potential, demerits = demerits,
+            onProbation = onProbation, lastMentoredTurn = lastMentoredTurn
+        )
+
+        fun Alumnus.toEntity() = AlumnusEntity(id, name, gradYear, overall, branch.name, classRank, honors)
+        fun AlumnusEntity.toModel() = Alumnus(id, name, gradYear, overall, enumOr(branchName, Branch.FIELD_COMMAND), classRank, honors)
+
+        fun WeeklyReport.toEntity() = ReportEntity(
+            turn = turn, title = title,
+            linesText = lines.joinToString("\n") { "${it.tone.name}|${it.text.replace("\n", " ")}" },
+            treasuryDelta = treasuryDelta, prestigeDelta = prestigeDelta, honorDelta = honorDelta
+        )
+
+        fun ReportEntity.toModel() = WeeklyReport(
+            turn = turn, title = title,
+            lines = linesText.split("\n").filter { it.isNotBlank() }.map {
+                ReportLine(enumOr(it.substringBefore("|"), ReportTone.NEUTRAL), it.substringAfter("|"))
+            },
+            treasuryDelta = treasuryDelta, prestigeDelta = prestigeDelta, honorDelta = honorDelta
+        )
+    }
+}

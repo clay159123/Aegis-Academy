@@ -1,0 +1,105 @@
+package com.example.ui.viewmodel
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.data.local.AcademyDatabase
+import com.example.data.local.AcademyRepository
+import com.example.domain.AcademyActions
+import com.example.domain.AcademySimulationEngine
+import com.example.domain.model.Attribute
+import com.example.domain.model.Billet
+import com.example.domain.model.GameState
+import com.example.domain.model.Pillar
+import com.example.domain.model.Rigor
+import com.example.domain.model.WeeklyReport
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class AcademyUiState(
+    val game: GameState? = null,
+    val reports: List<WeeklyReport> = emptyList(),
+    /** The briefing to show right after a week resolves. */
+    val freshReport: WeeklyReport? = null,
+    val message: String? = null
+)
+
+/**
+ * Holds the live academy in memory, applies the Superintendent's orders through the pure domain
+ * functions, and saves every change to the device in order.
+ */
+class AcademyViewModel(app: Application) : AndroidViewModel(app) {
+    private val repo = AcademyRepository(AcademyDatabase.getInstance(app).dao())
+
+    private val _ui = MutableStateFlow(AcademyUiState())
+    val ui: StateFlow<AcademyUiState> = _ui.asStateFlow()
+
+    init {
+        viewModelScope.launch(Dispatchers.IO) {
+            val game = repo.loadOrCreate()
+            val reports = repo.recentReports()
+            _ui.update { it.copy(game = game, reports = reports) }
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            for (job in saves) job()
+        }
+    }
+
+    /** Saves run one at a time in the order they were made, so an older snapshot never lands last. */
+    private val saves = Channel<suspend () -> Unit>(Channel.UNLIMITED)
+
+    private fun persist(state: GameState, report: WeeklyReport? = null) {
+        saves.trySend { repo.save(state, report) }
+    }
+
+    private inline fun mutate(f: (GameState) -> GameState) {
+        val current = _ui.value.game ?: return
+        val next = f(current)
+        if (next == current) return
+        _ui.update { it.copy(game = next) }
+        persist(next)
+    }
+
+    private fun apply(outcome: AcademyActions.Outcome) {
+        when (outcome) {
+            is AcademyActions.Outcome.Ok -> {
+                _ui.update { it.copy(game = outcome.state, message = outcome.lines.firstOrNull()?.text ?: outcome.message) }
+                persist(outcome.state)
+            }
+            is AcademyActions.Outcome.Refused -> _ui.update { it.copy(message = outcome.reason) }
+        }
+    }
+
+    fun advanceWeek() {
+        val current = _ui.value.game ?: return
+        if (current.academy.pendingDilemmaId != null) {
+            _ui.update { it.copy(message = "Settle the decision on your desk before advancing.") }
+            return
+        }
+        val result = AcademySimulationEngine.resolveWeek(current)
+        _ui.update { it.copy(game = result.state, freshReport = result.report, reports = (listOf(result.report) + it.reports).take(30)) }
+        persist(result.state, result.report)
+    }
+
+    fun setHours(p: Pillar, hours: Int) = mutate { AcademyActions.setHours(it, p, hours) }
+    fun setRigor(r: Rigor) = mutate { AcademyActions.setRigor(it, r) }
+    fun mentor(cadetId: String, a: Attribute) { _ui.value.game?.let { apply(AcademyActions.mentor(it, cadetId, a)) } }
+    fun appoint(b: Billet, cadetId: String) { _ui.value.game?.let { apply(AcademyActions.appoint(it, b, cadetId)) } }
+    fun vacate(b: Billet) = mutate { AcademyActions.vacate(it, b) }
+    fun resolveDilemma(choice: Int) { _ui.value.game?.let { apply(AcademyActions.resolveDilemma(it, choice)) } }
+
+    fun dismissReport() = _ui.update { it.copy(freshReport = null) }
+    fun consumeMessage() = _ui.update { it.copy(message = null) }
+
+    fun startNewCareer() {
+        saves.trySend {
+            val fresh = repo.startNewCareer()
+            _ui.update { AcademyUiState(game = fresh, message = "A new career begins. Welcome, Superintendent.") }
+        }
+    }
+}
