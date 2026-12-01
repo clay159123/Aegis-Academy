@@ -189,7 +189,7 @@ private fun BuildingDialog(game: GameState, b: Building, onBuild: () -> Unit, on
                 Text(b.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
-        text = {
+        text = { com.example.ui.components.KeepBarsHidden(); 
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(if (tier == 0) "Empty lot" else "Tier $tier of 4", style = MaterialTheme.typography.titleSmall, color = extra.brass)
                 if (project != null) Text("Rising to Tier ${project.toTier}: ${project.weeksLeft} ${if (project.weeksLeft == 1) "week" else "weeks"} to go.",

@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.domain.model.WeeklyReport
 import com.example.ui.components.AcademyCrest
+import com.example.ui.components.hideNavigationBar
 import com.example.ui.screens.AcademicsScreen
 import com.example.ui.screens.BriefingDialog
 import com.example.ui.screens.CommandScreen
@@ -57,7 +58,14 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        window.hideNavigationBar()
         setContent { AegisAcademyTheme { AcademyApp(vm) } }
+    }
+
+    // Coming back to the game (from the home screen, a notification, or a pop-up) hides the bar again.
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) window.hideNavigationBar()
     }
 }
 

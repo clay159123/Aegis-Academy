@@ -156,7 +156,7 @@ fun AwardsScreen(
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { confirmAdjourn = false },
             title = { Text("Adjourn the Awards Board?") },
-            text = { Text(if (unused > 0) "$unused ${if (unused == 1) "award goes" else "awards go"} unconferred this year and will lapse." else "Every award this year has been conferred.") },
+            text = { com.example.ui.components.KeepBarsHidden();  Text(if (unused > 0) "$unused ${if (unused == 1) "award goes" else "awards go"} unconferred this year and will lapse." else "Every award this year has been conferred.") },
             confirmButton = { androidx.compose.material3.TextButton(onClick = { confirmAdjourn = false; onAdjourn() }) { Text("Adjourn") } },
             dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmAdjourn = false }) { Text("Keep deliberating") } }
         )

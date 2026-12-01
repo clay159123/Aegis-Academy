@@ -148,7 +148,7 @@ fun AppointmentsBoard(game: GameState, onConfirm: (Map<Billet, String>) -> Unit)
         if (confirmVacant) androidx.compose.material3.AlertDialog(
             onDismissRequest = { confirmVacant = false },
             title = { Text("Leave billets open?") },
-            text = { Text("${billets.size - slate.size} positions are still open. Units without leaders lose morale until they're filled. You can appoint them later from the Corps tab.") },
+            text = { com.example.ui.components.KeepBarsHidden();  Text("${billets.size - slate.size} positions are still open. Units without leaders lose morale until they're filled. You can appoint them later from the Corps tab.") },
             confirmButton = { TextButton(onClick = { confirmVacant = false; onConfirm(slate.toMap()) }) { Text("Confirm anyway") } },
             dismissButton = { TextButton(onClick = { confirmVacant = false }) { Text("Keep choosing") } }
         )

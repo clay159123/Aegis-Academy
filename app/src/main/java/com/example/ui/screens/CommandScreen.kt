@@ -266,7 +266,7 @@ private fun Header(a: AcademyState, onNewCareer: () -> Unit, testing: Boolean, o
     if (confirm) androidx.compose.material3.AlertDialog(
         onDismissRequest = { confirm = false },
         title = { Text("Start a new career?") },
-        text = { Text("This erases the current academy, its corps and its Commissioning Ledger. It can't be undone.") },
+        text = { com.example.ui.components.KeepBarsHidden();  Text("This erases the current academy, its corps and its Commissioning Ledger. It can't be undone.") },
         confirmButton = { TextButton(onClick = { confirm = false; onNewCareer() }) { Text("Erase and restart") } },
         dismissButton = { TextButton(onClick = { confirm = false }) { Text("Keep my academy") } }
     )
@@ -338,7 +338,7 @@ fun BriefingDialog(report: WeeklyReport, onDismiss: () -> Unit) {
                 Text(report.title, style = MaterialTheme.typography.titleLarge)
             }
         },
-        text = {
+        text = { com.example.ui.components.KeepBarsHidden(); 
             LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 item {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
