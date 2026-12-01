@@ -196,6 +196,10 @@ object AcademySimulationEngine {
             val exam = finals(cadets, rng, CampusRules.examBonus(start))
             cadets = exam.cadets
             lines += exam.lines
+            // Billets held by cadets who failed out are vacated
+            val present = cadets.map { it.id }.toSet()
+            academy.billets.filterValues { it !in present }.keys.forEach { lines += ReportLine(ReportTone.WARN, "The ${it.title} billet is now vacant.") }
+            academy = academy.copy(billets = academy.billets.filterValues { it in present })
             academy = academy.copy(prestige = (academy.prestige + exam.prestigeDelta).coerceIn(0, 1000))
             val awarded = AwardRules.awardAtFinals(GameState(academy, curriculum, cadets, alumni, input.uniform), exam.scores, rng)
             academy = awarded.state.academy

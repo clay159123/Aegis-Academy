@@ -28,8 +28,8 @@ object AcademyActions {
     }
 
     fun setUniform(state: GameState, u: com.example.domain.model.UniformConfig): Outcome {
-        val locked = UniformRules.lockedOption(u, CampusRules.qmTier(state.academy))
-        if (locked != null) return Outcome.Refused("${locked.title} needs the Quartermaster & Tailor at Tier ${UniformRules.qmTierFor(locked)}.")
+        val locked = UniformRules.lockedItem(u, CampusRules.qmTier(state.academy))
+        if (locked != null) return Outcome.Refused("${locked.first} needs the Quartermaster & Tailor at Tier ${locked.second}.")
         return Outcome.Ok(state.copy(uniform = u), "Uniform orders issued.")
     }
 

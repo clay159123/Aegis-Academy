@@ -161,7 +161,9 @@ fun UniformStudioScreen(game: GameState, contentPadding: PaddingValues, onChange
                             Text("Sabre", style = MaterialTheme.typography.titleSmall)
                             Text("+${UniformRules.SABRE_COST}/wk per cadet", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Switch(checked = g.sabre, onCheckedChange = { set(g.copy(sabre = it)) })
+                        val sabreLocked = qm < UniformRules.SABRE_QM_TIER
+                        if (sabreLocked) Text("QM Tier ${UniformRules.SABRE_QM_TIER}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 8.dp))
+                        Switch(checked = g.sabre, onCheckedChange = { set(g.copy(sabre = it)) }, enabled = !sabreLocked)
                     }
                 }
             }
@@ -171,7 +173,7 @@ fun UniformStudioScreen(game: GameState, contentPadding: PaddingValues, onChange
                     OptionGroup("Pattern", FieldPattern.entries, u.fieldPattern, qm) { onChange(u.copy(fieldPattern = it)) }
                     OptionGroup("Cover", FieldCover.entries, u.fieldCover, qm) { onChange(u.copy(fieldCover = it)) }
                     Text(
-                        "Field kit sets how well Aegis Field Doctrine training lands: ×%.2f now.".format(UniformRules.fieldKitMultiplier(u)),
+                        "Better field kit makes Aegis Field Doctrine training land harder: +%d%% now (up to +10%%).".format(((UniformRules.fieldKitMultiplier(u) - 1) * 100).toInt()),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }

@@ -61,9 +61,9 @@ enum class Building(
     QUARTERMASTER(
         "Quartermaster & Tailor", "Uniforms, kit and stores", 1,
         listOf(
-            "Issues the standard uniform.",
-            "Uniform bill −15%; unlocks Aegis Granite, crimson trim, crest buttons, crimson-stripe trousers.",
-            "Unlocks Midnight Slate, brass trim, silver buttons, parade whites and the combat helmet.",
+            "Issues the standard uniform: kepi, woodland camo and patrol cap.",
+            "Uniform bill −15%; unlocks sabres, the peaked cap, Aegis Granite, crimson trim, crest buttons, crimson-stripe trousers, arid camo and the boonie hat.",
+            "Unlocks the tall shako, Midnight Slate, brass trim, silver buttons, parade whites, Aegis Gray Digital camo and the combat helmet.",
             "Uniform bill −30%; unlocks brass plumes and brass sashes."
         )
     ),

@@ -104,4 +104,18 @@ class CampusRulesTest {
         assertEquals(s.academy.treasury + AcademyActions.GRANT_TREASURY, AcademyActions.grantTreasury(s).academy.treasury)
         assertEquals(s.academy.prestige + AcademyActions.GRANT_PRESTIGE, AcademyActions.grantPrestige(s).academy.prestige)
     }
+
+    @Test fun `the starting uniform is legal and the shako, digital camo and sabres are earned`() {
+        val s = rich()
+        assertNull(com.example.domain.UniformRules.lockedItem(s.uniform, 1))
+        assertEquals(1.0, com.example.domain.UniformRules.fieldKitMultiplier(s.uniform), 1e-9)
+        assertTrue(AcademyActions.setUniform(s, s.uniform.copy(headgear = com.example.domain.model.Headgear.SHAKO)) is Outcome.Refused)
+        assertTrue(AcademyActions.setUniform(s, s.uniform.copy(fieldPattern = com.example.domain.model.FieldPattern.AEGIS_DIGITAL)) is Outcome.Refused)
+        val withSabres = s.uniform.copy(ranks = s.uniform.ranks + (com.example.domain.model.CadetRank.CAPTAIN to s.uniform.regalia(com.example.domain.model.CadetRank.CAPTAIN).copy(sabre = true)))
+        assertTrue(AcademyActions.setUniform(s, withSabres) is Outcome.Refused)
+        val qm2 = s.copy(academy = s.academy.copy(campus = mapOf(Building.QUARTERMASTER to 2)))
+        assertTrue(AcademyActions.setUniform(qm2, withSabres) is Outcome.Ok)
+        val qm3 = s.copy(academy = s.academy.copy(campus = mapOf(Building.QUARTERMASTER to 3)))
+        assertTrue(AcademyActions.setUniform(qm3, qm3.uniform.copy(headgear = com.example.domain.model.Headgear.SHAKO)) is Outcome.Ok)
+    }
 }
