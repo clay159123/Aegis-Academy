@@ -119,14 +119,6 @@ fun DrawScope.drawCadetFigure(box: Rect, cadet: Cadet, look: CadetLook) {
 
     val regalia = u.regalia(look.rank)
 
-    // ---- Sabre (parade officers), hung at the left hip behind the arm ----
-    if (!field && regalia.sabre) {
-        drawLine(Color(0xFF2B2B2E), Offset(x(0.33f), y(0.44f)), Offset(x(0.19f), y(0.74f)), strokeWidth = W * 0.035f, cap = StrokeCap.Round)
-        drawLine(Color(0xFFBFC4CA), Offset(x(0.205f), y(0.71f)), Offset(x(0.19f), y(0.74f)), strokeWidth = W * 0.035f, cap = StrokeCap.Round)
-        drawLine(Brass, Offset(x(0.30f), y(0.425f)), Offset(x(0.37f), y(0.445f)), strokeWidth = W * 0.02f, cap = StrokeCap.Round)
-        drawCircle(Brass, radius = W * 0.022f, center = Offset(x(0.35f), y(0.415f)))
-    }
-
     // ---- Coat or blouse ----
     val coat = c(u.coat.argb)
     val coatShade = c(u.coat.shadeArgb)
@@ -227,11 +219,15 @@ private fun DrawScope.drawParadeDetails(box: Rect, cadet: Cadet, look: CadetLook
     val beltColor = if (u.belts == Belts.BLACK_LEATHER) ShoeBlack else White
     if (u.belts == Belts.CROSS_BELTS) {
         val strap = W * 0.04f
-        drawLine(White, Offset(x(0.27f), y(0.215f)), Offset(x(0.66f), y(0.425f)), strokeWidth = strap)
+        val a = Offset(x(0.27f), y(0.215f)); val b = Offset(x(0.66f), y(0.425f))
+        drawLine(White, a, b, strokeWidth = strap)
         drawLine(White, Offset(x(0.73f), y(0.215f)), Offset(x(0.34f), y(0.425f)), strokeWidth = strap)
-        drawCircle(Brass, radius = W * 0.04f, center = Offset(x(0.5f), y(0.318f)))
-        drawCircle(BrassDark, radius = W * 0.04f, center = Offset(x(0.5f), y(0.318f)), style = Stroke(W * 0.006f))
-        drawStar(Offset(x(0.5f), y(0.318f)), W * 0.022f, BrassDark)
+        // Breastplate exactly where the belts cross
+        val t = (x(0.5f) - a.x) / (b.x - a.x)
+        val cross = Offset(x(0.5f), a.y + (b.y - a.y) * t)
+        drawCircle(Brass, radius = W * 0.04f, center = cross)
+        drawCircle(BrassDark, radius = W * 0.04f, center = cross, style = Stroke(W * 0.006f))
+        drawStar(cross, W * 0.022f, BrassDark)
     }
     drawRect(beltColor, Offset(x(0.315f), y(0.415f)), Size(W * 0.37f, H * 0.022f))
     drawRect(Brass, Offset(x(0.465f), y(0.413f)), Size(W * 0.07f, H * 0.026f))
@@ -245,6 +241,26 @@ private fun DrawScope.drawParadeDetails(box: Rect, cadet: Cadet, look: CadetLook
         drawRect(Brass, Offset(x(0.465f), y(0.411f)), Size(W * 0.07f, H * 0.024f))
         drawCircle(sash, radius = W * 0.03f, center = Offset(x(0.36f), y(0.44f)))
         for (i in 0..1) drawLine(sash, Offset(x(0.35f + i * 0.025f), y(0.445f)), Offset(x(0.345f + i * 0.03f), y(0.53f)), strokeWidth = W * 0.022f, cap = StrokeCap.Round)
+    }
+
+    // Officer's sabre, worn in front at the left hip: scabbard angled forward, brass hilt and guard at the belt
+    if (regalia.sabre) {
+        val hilt = Offset(x(0.405f), y(0.405f))
+        val throat = Offset(x(0.385f), y(0.44f))
+        val tip = Offset(x(0.30f), y(0.62f))
+        drawLine(Color(0xFF26272B), throat, tip, strokeWidth = W * 0.032f, cap = StrokeCap.Round)
+        drawLine(Color.White.copy(alpha = 0.18f), Offset(throat.x + W * 0.006f, throat.y), Offset(tip.x + W * 0.006f, tip.y), strokeWidth = W * 0.006f)
+        drawLine(Brass, Offset(x(0.37f), y(0.448f)), Offset(x(0.40f), y(0.452f)), strokeWidth = W * 0.02f, cap = StrokeCap.Round)
+        // Grip and pommel
+        drawLine(Color(0xFFEDE6D3), throat, hilt, strokeWidth = W * 0.022f, cap = StrokeCap.Round)
+        drawCircle(Brass, radius = W * 0.014f, center = hilt)
+        // Crossguard and knuckle bow
+        drawLine(Brass, Offset(x(0.355f), y(0.432f)), Offset(x(0.42f), y(0.448f)), strokeWidth = W * 0.014f, cap = StrokeCap.Round)
+        val bow = Path().apply { moveTo(x(0.415f), y(0.446f)); quadraticTo(x(0.44f), y(0.42f), x(0.412f), y(0.402f)) }
+        drawPath(bow, Brass, style = Stroke(W * 0.01f, cap = StrokeCap.Round))
+        // Sword knot
+        drawLine(Brass, Offset(x(0.40f), y(0.44f)), Offset(x(0.415f), y(0.48f)), strokeWidth = W * 0.006f)
+        drawCircle(Brass, radius = W * 0.011f, center = Offset(x(0.416f), y(0.485f)))
     }
 }
 
