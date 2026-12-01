@@ -168,6 +168,18 @@ class ScreenshotTest {
             }
         }
     }
+    @Test fun wavering() {
+        val s0 = StarterAcademy.create(42)
+        val ids = s0.cadets.filter { it.classYear == com.example.domain.model.ClassYear.PLEBE }.take(2).map { it.id }
+        val s = s0.copy(cadets = s0.cadets.map {
+            when (it.id) {
+                ids[0] -> it.copy(wavering = com.example.domain.model.WaverReason.HOMESICK, waverWeeks = 1, morale = 48.0)
+                ids[1] -> it.copy(wavering = com.example.domain.model.WaverReason.SPECIALTY, deniedSpecialty = com.example.domain.model.Specialty.RECON, morale = 55.0)
+                else -> it
+            }
+        })
+        shoot("wavering") { CorpsScreen(s, PaddingValues(), { _, _ -> }, { _, _ -> }, {}) }
+    }
     @Test fun briefing() {
         var s = StarterAcademy.create(42)
         var r = AcademySimulationEngine.resolveWeek(s)

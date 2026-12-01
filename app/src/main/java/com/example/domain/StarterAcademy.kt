@@ -31,7 +31,8 @@ object StarterAcademy {
             firsties.firstOrNull { it.company == b.company && it.id !in billets.values }?.let { billets[b] = it.id }
         }
         return GameState(
-            academy = AcademyState(billets = billets, rngSeed = rng.nextLong()),
+            // The starting classes count from where they stand today; Aegis Command judges from Year 4.
+            academy = AcademyState(billets = billets, rngSeed = rng.nextLong(), classSizes = (1..4).associateWith { CADETS_PER_CLASS }),
             curriculum = Curriculum(),
             cadets = cadets
         )

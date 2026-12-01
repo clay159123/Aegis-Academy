@@ -79,6 +79,7 @@ class AcademyRepository(private val dao: AcademyDao) {
             uniformCsv = UniformCodec.encode(uniform),
             boardUsedCsv = encodeAwards(academy.boardUsed),
             campusCsv = academy.campus.entries.joinToString(";") { "${it.key.name}=${it.value}" },
+            classSizesCsv = academy.classSizes.entries.joinToString(";") { "${it.key}=${it.value}" },
             projectsCsv = academy.projects.joinToString(";") { "${it.building.name}=${it.toTier}:${it.weeksLeft}" },
             reviewsText = academy.reviews.joinToString("\n") { "${it.cadetId}|${it.award.name}|${it.reason.replace("\n", " ").replace("|", "/")}" }
         )
@@ -96,6 +97,7 @@ class AcademyRepository(private val dao: AcademyDao) {
             billets = pairs(billetsCsv).mapNotNull { (k, v) -> Billet.entries.firstOrNull { it.name == k }?.let { it to v } }.toMap(),
             rngSeed = rngSeed,
             boardUsed = decodeAwards(boardUsedCsv),
+            classSizes = pairs(classSizesCsv).mapNotNull { (k, v) -> (k.toIntOrNull() ?: return@mapNotNull null) to (v.toIntOrNull() ?: return@mapNotNull null) }.toMap(),
             campus = pairs(campusCsv).mapNotNull { (k, v) ->
                 val b = Building.entries.firstOrNull { it.name == k } ?: return@mapNotNull null
                 b to (v.toIntOrNull()?.coerceIn(0, 4) ?: return@mapNotNull null)
@@ -133,7 +135,8 @@ class AcademyRepository(private val dao: AcademyDao) {
         fun Cadet.toEntity() = CadetEntity(
             id, firstName, lastName, skinTone.name, faceSeed, hometown, classYear.name, company.name,
             leadership, tactics, academics, fitness, discipline, morale, fatigue, potential, demerits, onProbation, lastMentoredTurn,
-            encodeAwards(awards), cleanTerms, specialty?.name, declared?.name, specialtyOverdue, counseledTurn
+            encodeAwards(awards), cleanTerms, specialty?.name, declared?.name, specialtyOverdue, counseledTurn,
+            wavering?.name, waverWeeks, deniedSpecialty?.name
         )
 
         fun CadetEntity.toModel() = Cadet(
@@ -148,7 +151,10 @@ class AcademyRepository(private val dao: AcademyDao) {
             specialty = Specialty.entries.firstOrNull { it.name == specialtyName },
             declared = Specialty.entries.firstOrNull { it.name == declaredName },
             specialtyOverdue = specialtyOverdue,
-            counseledTurn = counseledTurn
+            counseledTurn = counseledTurn,
+            wavering = com.example.domain.model.WaverReason.entries.firstOrNull { it.name == waverName },
+            waverWeeks = waverWeeks,
+            deniedSpecialty = Specialty.entries.firstOrNull { it.name == deniedName }
         )
 
         fun Alumnus.toEntity() = AlumnusEntity(id, name, gradYear, overall, specialty.name, classRank, honors)

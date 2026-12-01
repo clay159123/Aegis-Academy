@@ -63,9 +63,16 @@ object SpecialtyRules {
     fun deny(state: GameState, id: String): AcademyActions.Outcome {
         val c = state.cadet(id) ?: return AcademyActions.Outcome.Refused("That cadet is no longer at the academy.")
         val sp = c.declared ?: return AcademyActions.Outcome.Refused("No declaration is waiting.")
+        val a = state.academy
+        val doubts = Random(a.rngSeed xor (id.hashCode().toLong() shl 3) xor a.turn.toLong()).nextInt(100) < AttritionRules.DENIAL_WAVER_PCT
         return AcademyActions.Outcome.Ok(
-            state.update(id) { it.copy(declared = null, morale = (it.morale - DENY_MORALE).coerceAtLeast(0.0)) },
-            "${c.formalName}'s request for ${sp.title} was denied. He may declare again."
+            state.update(id) {
+                it.copy(declared = null, morale = (it.morale - DENY_MORALE).coerceAtLeast(0.0), deniedSpecialty = sp,
+                    wavering = if (doubts && it.wavering == null) com.example.domain.model.WaverReason.SPECIALTY else it.wavering,
+                    waverWeeks = if (doubts && it.wavering == null) 0 else it.waverWeeks)
+            },
+            if (doubts) "${c.formalName}'s request for ${sp.title} was denied. He took it hard and is thinking of leaving."
+            else "${c.formalName}'s request for ${sp.title} was denied. He may declare again."
         )
     }
 

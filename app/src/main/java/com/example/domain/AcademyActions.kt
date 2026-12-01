@@ -40,6 +40,9 @@ object AcademyActions {
     fun assignSpecialty(state: GameState, id: String, sp: com.example.domain.model.Specialty) = SpecialtyRules.assign(state, id, sp)
     fun separate(state: GameState, id: String) = SpecialtyRules.separate(state, id)
     fun counsel(state: GameState, id: String, toward: com.example.domain.model.Specialty) = SpecialtyRules.counsel(state, id, toward)
+    fun talkWavering(state: GameState, id: String) = AttritionRules.talk(state, id)
+    fun lightenLoad(state: GameState, id: String) = AttritionRules.lightenLoad(state, id)
+    fun grantDenied(state: GameState, id: String) = AttritionRules.grantDenied(state, id)
 
     // ---- Testing grants (testing mode only) ----
     const val GRANT_TREASURY = 10_000

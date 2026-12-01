@@ -141,7 +141,6 @@ object AcademySimulationEngine {
 
         // 3) Cadet development, fatigue, morale, conduct
         var incidents = 0
-        val resigned = mutableListOf<Cadet>()
         val separated = mutableListOf<Cadet>()
         val developed = input.cadets.mapNotNull { c0 ->
             var c = c0
@@ -158,27 +157,36 @@ object AcademySimulationEngine {
             val morale = c.morale + (target - c.morale) * 0.2 + rng.nextDouble(-2.0, 2.0)
             c = c.copy(morale = morale.coerceIn(0.0, 100.0))
 
-            val pIncident = ((60 - c.discipline) * 0.004 + (50 - c.morale) * 0.003 + if (c.fatigue > 70) 0.02 else 0.0).coerceIn(0.0, 0.3)
+            val pIncident = (((60 - c.discipline) * 0.004 + (50 - c.morale) * 0.003 + if (c.fatigue > 70) 0.02 else 0.0) * 1.25).coerceIn(0.0, 0.35)
             if (rng.nextDouble() < pIncident) {
                 incidents++
                 c = c.copy(demerits = c.demerits + 2 + rng.nextInt(3))
             }
             when {
                 c.demerits >= DEMERIT_LIMIT -> { separated += c; null }
-                c.morale < 20 && rng.nextInt(100) < 15 * CampusRules.resignationFactor(start) -> { resigned += c; null }
                 else -> c
             }
         }
         if (incidents > 0) lines += ReportLine(if (incidents > 4) ReportTone.WARN else ReportTone.NEUTRAL,
             "$incidents conduct ${if (incidents == 1) "report" else "reports"} filed by the Tactical Officers.")
         separated.forEach { lines += ReportLine(ReportTone.BAD, "${it.formalName} (${it.classYear.title}) was separated after reaching $DEMERIT_LIMIT demerits.") }
-        resigned.forEach { lines += ReportLine(ReportTone.BAD, "${it.formalName} (${it.classYear.title}) resigned, citing low morale.") }
         var cadets: List<Cadet> = developed
-        val departed = (separated + resigned).map { it.id }.toSet()
+        val departed = separated.map { it.id }.toSet()
         if (departed.isNotEmpty()) {
             val vacated = academy.billets.filterValues { it in departed }.keys
             vacated.forEach { lines += ReportLine(ReportTone.WARN, "The ${it.title} billet is now vacant.") }
             academy = academy.copy(billets = academy.billets.filterValues { it !in departed })
+        }
+
+        // Doubts, resignations and medical discharges
+        val week = AttritionRules.weekly(cadets, start, curriculum.rigor, rng)
+        cadets = week.cadets
+        lines += week.lines
+        week.departed.forEach { (c, why) -> lines += ReportLine(ReportTone.BAD, "${c.formalName} (${c.classYear.title}) $why.") }
+        if (week.departed.isNotEmpty()) {
+            val gone = week.departed.map { it.first.id }.toSet()
+            academy.billets.filterValues { it in gone }.keys.forEach { lines += ReportLine(ReportTone.WARN, "The ${it.title} billet is now vacant.") }
+            academy = academy.copy(billets = academy.billets.filterValues { it !in gone })
         }
 
         val declared = SpecialtyRules.declare(cadets, rng)
@@ -332,6 +340,15 @@ object AcademySimulationEngine {
             (AwardRules.commissioningPrestige(firsties) * CampusRules.commissioningAwardFactor(academy)).roundToInt()
         val grant = graduates.size * COMMISSIONING_GRANT
         lines += ReportLine(ReportTone.CEREMONY, "The Class of Year ${academy.year} commissioned ${graduates.size} officers into Aegis Command (average ${quality.roundToInt()}).")
+        var retention = 0
+        academy.classSizes[academy.year]?.takeIf { it > 0 }?.let { entered ->
+            lines += AttritionRules.classLine(academy.year, graduates.size, entered)
+            if (academy.year >= AttritionRules.REVIEW_FROM_YEAR) {
+                val (p, why) = AttritionRules.retentionVerdict(graduates.size.toDouble() / entered)
+                retention = p
+                lines += ReportLine(if (p > 0) ReportTone.GOOD else if (p < 0) ReportTone.WARN else ReportTone.NEUTRAL, "$why Prestige ${Dilemmas.signed(p)}.")
+            }
+        }
         graduates.firstOrNull()?.let { lines += ReportLine(ReportTone.CEREMONY, "Distinguished Graduate: ${it.name}, ${it.specialty.title}.") }
         Specialty.entries.forEach { b ->
             val n = graduates.count { it.specialty == b }
@@ -342,7 +359,7 @@ object AcademySimulationEngine {
         val overdue = cadets.count { SpecialtyRules.flagOverdue(it).specialtyOverdue && !it.specialtyOverdue }
         if (overdue > 0) lines += ReportLine(ReportTone.WARN, "$overdue ${if (overdue == 1) "Yearling ends" else "Yearlings end"} the year without a specialty. Each is on your desk with a recommendation.")
         val remaining = cadets.filter { it.classYear != ClassYear.FIRSTIE }.map { SpecialtyRules.flagOverdue(it).let { c -> c.copy(classYear = c.classYear.next ?: c.classYear) } }
-        val prestige = (academy.prestige + prestigeGain).coerceIn(0, 1000)
+        val prestige = (academy.prestige + prestigeGain + retention).coerceIn(0, 1000)
         val intake = CadetFactory.intakeSize(prestige) + CampusRules.intakeBonus(academy)
         val quality0 = CadetFactory.intakeQuality(prestige) + CampusRules.intakeQualityBonus(academy)
         val counts = Company.entries.associateWith { co -> remaining.count { it.company == co } }.toMutableMap()
@@ -372,7 +389,8 @@ object AcademySimulationEngine {
                 commissionedTotal = academy.commissionedTotal + graduates.size,
                 billets = billets,
                 // A new academic year: the awards board starts fresh
-                boardUsed = emptyMap()
+                boardUsed = emptyMap(),
+                classSizes = academy.classSizes + ((academy.year + 4) to intake)
             ),
             cadets = remaining + plebes,
             alumni = alumni + graduates,

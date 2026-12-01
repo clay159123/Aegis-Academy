@@ -99,8 +99,13 @@ data class Cadet(
     val declared: Specialty? = null,
     /** Still undeclared at the end of Yearling year: on the Superintendent's desk. */
     val specialtyOverdue: Boolean = false,
-    /** Week (turn) the Superintendent last talked with him about his declaration. */
-    val counseledTurn: Int = -1
+    /** Week (turn) the Superintendent last talked with him about his declaration or his doubts. */
+    val counseledTurn: Int = -1,
+    /** Thinking of leaving, and why. */
+    val wavering: WaverReason? = null,
+    val waverWeeks: Int = 0,
+    /** The specialty he asked for and was refused. */
+    val deniedSpecialty: Specialty? = null
 ) {
     fun holds(a: Award) = (awards[a] ?: 0) > 0
     val awardCount: Int get() = awards.values.count { it > 0 }
@@ -174,6 +179,14 @@ data class Curriculum(
     }
 }
 
+/** Why a cadet is thinking of leaving. */
+enum class WaverReason(val title: String, val detail: String) {
+    PRESSURE("The pressure", "worn down by the pace and the discipline"),
+    HOMESICK("Homesickness", "a plebe missing home"),
+    SPECIALTY("Denied his specialty", "his heart was set on the specialty you refused"),
+    PERSONAL("Family matters", "trouble at home pulling him away")
+}
+
 /** Corps leadership billets, held by senior cadets. */
 enum class Billet(val title: String, val company: Company?) {
     FIRST_CAPTAIN("First Captain", null),
@@ -204,7 +217,9 @@ data class AcademyState(
     val reviews: List<AwardReview> = emptyList(),
     /** Building tiers that differ from where they started (see [Building.startTier]). */
     val campus: Map<Building, Int> = emptyMap(),
-    val projects: List<Project> = emptyList()
+    val projects: List<Project> = emptyList(),
+    /** How many plebes entered each class, keyed by the year that class graduates. */
+    val classSizes: Map<Int, Int> = emptyMap()
 ) {
     /** A running week counter across the whole career (1-based). */
     val turn: Int get() = (year - 1) * WEEKS_PER_YEAR + (if (semester == Semester.SPRING) WEEKS_PER_SEMESTER else 0) + week

@@ -121,6 +121,13 @@ fun CommandScreen(
                     }
                 }
             }
+            val waverers = com.example.domain.AttritionRules.wavering(game).size
+            if (waverers > 0) item {
+                StoneCard(title = "Cadets at Risk") {
+                    Text("$waverers ${if (waverers == 1) "cadet is" else "cadets are"} thinking of leaving the academy.", style = MaterialTheme.typography.bodyMedium)
+                    TextButton(onClick = onOpenCorps) { Text("Step in") }
+                }
+            }
             val specialtyWaiting = com.example.domain.SpecialtyRules.pending(game).size + com.example.domain.SpecialtyRules.overdue(game).size
             if (specialtyWaiting > 0) item {
                 StoneCard(title = "Specialties") {

@@ -69,7 +69,10 @@ fun CorpsScreen(
     onDeny: (String) -> Unit = {},
     onAssign: (String, com.example.domain.model.Specialty) -> Unit = { _, _ -> },
     onSeparate: (String) -> Unit = {},
-    onCounsel: (String, com.example.domain.model.Specialty) -> Unit = { _, _ -> }
+    onCounsel: (String, com.example.domain.model.Specialty) -> Unit = { _, _ -> },
+    onTalkWavering: (String) -> Unit = {},
+    onLighten: (String) -> Unit = {},
+    onGrantDenied: (String) -> Unit = {}
 ) {
     var filter by rememberSaveable { mutableStateOf<ClassYear?>(null) }
     var sort by rememberSaveable { mutableStateOf(SortBy.OVERALL) }
@@ -99,6 +102,7 @@ fun CorpsScreen(
                 Pill("Mentoring ${game.academy.mentorshipsLeft} left", extra.brass)
             }
         }
+        if (com.example.domain.AttritionRules.wavering(game).isNotEmpty()) item { WaveringDesk(game, onTalkWavering, onLighten, onGrantDenied) }
         if (com.example.domain.SpecialtyRules.pending(game).isNotEmpty() || com.example.domain.SpecialtyRules.overdue(game).isNotEmpty()) item {
             SpecialtyDesk(game, onApprove, onDeny, onAssign, onSeparate, onCounsel)
         }
@@ -157,6 +161,7 @@ private fun CadetRow(game: GameState, c: Cadet, billet: Billet?, onClick: () -> 
                 Text(c.fullName, style = MaterialTheme.typography.titleSmall)
                 Text("${UniformRules.rankOf(game, c).title} · ${c.classYear.title} · ${c.company.title} Co.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 2.dp)) {
+                    if (c.wavering != null) Pill("Wavering", extra.negative)
                     c.specialty?.let { Pill(it.short, specialtyInk(it)) }
                     if (c.declared != null || c.specialtyOverdue) Pill(if (c.specialtyOverdue) "No specialty" else "Declared", extra.warning)
                     billet?.let { Pill(if (it == Billet.FIRST_CAPTAIN) "First Captain" else "Co. Commander", extra.brass) }
@@ -226,6 +231,7 @@ private fun DossierDialog(game: GameState, c: Cadet, billet: Billet?, onMentor: 
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (c.specialtyOverdue) extra.warning else MaterialTheme.colorScheme.onSurface
                 )
+                c.wavering?.let { w -> Text("Thinking of leaving: ${w.detail} (week ${c.waverWeeks + 1})", style = MaterialTheme.typography.bodyMedium, color = extra.negative) }
                 if (c.specialty != null && c.specialty != c.bestSpecialty) Text("Best fit on current form: ${c.bestSpecialty.title}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("Demerits this term: ${c.demerits} of ${AcademySimulationEngine.DEMERIT_LIMIT}", style = MaterialTheme.typography.bodyMedium,
                     color = if (c.demerits >= 10) extra.negative else MaterialTheme.colorScheme.onSurface)
@@ -433,5 +439,48 @@ private fun SpecialtyDesk(
             confirmButton = { TextButton(onClick = { onSeparate(c.id); separating = null }) { Text("Separate") } },
             dismissButton = { TextButton(onClick = { separating = null }) { Text("Keep him") } }
         )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WaveringDesk(game: GameState, onTalk: (String) -> Unit, onLighten: (String) -> Unit, onGrant: (String) -> Unit) {
+    val extra = LocalAcademyColors.current
+    val list = com.example.domain.AttritionRules.wavering(game)
+    StoneCard(title = "Wavering Cadets", trailing = { Pill("${list.size}", extra.negative) }) {
+        Text("These cadets are thinking of leaving. Each week one may resign, or steady on his own. Step in while you can.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        list.forEach { c ->
+            val w = c.wavering!!
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CadetPortrait(c, CadetLook.of(game, c), 44.dp, framed = false)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(c.fullName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                    Text("${c.classYear.title} · ${w.title}: ${w.detail}", style = MaterialTheme.typography.bodySmall, color = extra.negative)
+                    Text("Week ${c.waverWeeks + 1} of ${com.example.domain.AttritionRules.MAX_WAVER_WEEKS} · morale ${c.morale.roundToInt()}",
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            val talked = c.counseledTurn == game.academy.turn
+            val chance = (com.example.domain.AttritionRules.talkChance(c) * 100).roundToInt()
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.material3.FilledTonalButton(onClick = { onTalk(c.id) }, enabled = !talked && game.academy.mentorshipsLeft > 0) {
+                    Text(if (talked) "Talked this week" else "Talk with him · $chance%")
+                }
+                when (w) {
+                    com.example.domain.model.WaverReason.SPECIALTY -> c.deniedSpecialty?.let { sp ->
+                        OutlinedButton(onClick = { onGrant(c.id) }) { Text("Grant ${sp.title}") }
+                    }
+                    com.example.domain.model.WaverReason.PERSONAL -> OutlinedButton(onClick = { onLighten(c.id) }) { Text("Compassionate leave") }
+                    else -> OutlinedButton(onClick = { onLighten(c.id) }) { Text("Excused week") }
+                }
+            }
+            if (w != com.example.domain.model.WaverReason.SPECIALTY) Text(
+                "Leave or an excused week keeps him, but he misses training (all attributes −${com.example.domain.AttritionRules.LIGHTEN_TRAINING_COST}).",
+                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
