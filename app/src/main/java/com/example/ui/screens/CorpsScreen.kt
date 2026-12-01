@@ -57,6 +57,9 @@ import kotlin.math.roundToInt
 
 private enum class SortBy(val title: String) { OVERALL("Overall"), NAME("Name"), MORALE("Morale") }
 
+/** Quick filters for the roster. */
+private enum class Quick(val title: String) { LEADERSHIP("Leadership"), AT_RISK("At risk"), PROBATION("Probation"), UNDECLARED("Undeclared") }
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CorpsScreen(
@@ -75,6 +78,10 @@ fun CorpsScreen(
     onGrantDenied: (String) -> Unit = {}
 ) {
     var filter by rememberSaveable { mutableStateOf<ClassYear?>(null) }
+    var companyFilter by rememberSaveable { mutableStateOf<com.example.domain.model.Company?>(null) }
+    var specialtyFilter by rememberSaveable { mutableStateOf<com.example.domain.model.Specialty?>(null) }
+    var quick by rememberSaveable { mutableStateOf<Quick?>(null) }
+    var photo by rememberSaveable { mutableStateOf<com.example.domain.model.Company?>(null) }
     var sort by rememberSaveable { mutableStateOf(SortBy.OVERALL) }
     var dossierId by rememberSaveable { mutableStateOf<String?>(null) }
     var billetPicker by rememberSaveable { mutableStateOf<Billet?>(null) }
@@ -83,6 +90,17 @@ fun CorpsScreen(
 
     val shown = game.cadets
         .filter { filter == null || it.classYear == filter }
+        .filter { companyFilter == null || it.company == companyFilter }
+        .filter { specialtyFilter == null || it.specialty == specialtyFilter }
+        .filter { c ->
+            when (quick) {
+                null -> true
+                Quick.LEADERSHIP -> c.id in billetOf
+                Quick.AT_RISK -> c.wavering != null
+                Quick.PROBATION -> c.onProbation
+                Quick.UNDECLARED -> c.specialty == null
+            }
+        }
         .let { list ->
             when (sort) {
                 SortBy.OVERALL -> list.sortedByDescending { it.overall }
@@ -128,10 +146,40 @@ fun CorpsScreen(
             }
         }
         item {
+            StoneCard(title = "Company Photos") {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    com.example.domain.model.Company.entries.forEach { co ->
+                        OutlinedButton(onClick = { photo = co }) { Text("${co.title} · ${game.cadets.count { it.company == co }}") }
+                    }
+                }
+            }
+        }
+        item {
+            SectionLabel("Class")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(selected = filter == null, onClick = { filter = null }, label = { Text("All ${game.cadets.size}") })
+                FilterChip(selected = filter == null, onClick = { filter = null }, label = { Text("All") })
                 ClassYear.entries.forEach { y ->
-                    FilterChip(selected = filter == y, onClick = { filter = y }, label = { Text("${y.title} ${game.cadets.count { it.classYear == y }}") })
+                    FilterChip(selected = filter == y, onClick = { filter = if (filter == y) null else y }, label = { Text("${y.title} ${game.cadets.count { it.classYear == y }}") })
+                }
+            }
+            SectionLabel("Company")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(selected = companyFilter == null, onClick = { companyFilter = null }, label = { Text("All") })
+                com.example.domain.model.Company.entries.forEach { co ->
+                    FilterChip(selected = companyFilter == co, onClick = { companyFilter = if (companyFilter == co) null else co }, label = { Text(co.title) })
+                }
+            }
+            SectionLabel("Specialty")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(selected = specialtyFilter == null, onClick = { specialtyFilter = null }, label = { Text("All") })
+                com.example.domain.model.Specialty.entries.forEach { sp ->
+                    FilterChip(selected = specialtyFilter == sp, onClick = { specialtyFilter = if (specialtyFilter == sp) null else sp }, label = { Text(sp.short) })
+                }
+            }
+            SectionLabel("Show")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Quick.entries.forEach { q ->
+                    FilterChip(selected = quick == q, onClick = { quick = if (quick == q) null else q }, label = { Text(q.title) })
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -139,9 +187,25 @@ fun CorpsScreen(
                 SortBy.entries.forEach { s -> TextButton(onClick = { sort = s }) { Text(s.title, fontWeight = if (sort == s) FontWeight.Bold else FontWeight.Normal) } }
             }
         }
+        item {
+            Text("${shown.size} of ${game.cadets.size} cadets", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        companyFilter?.let { co ->
+            item(key = "photo_$co") { com.example.ui.components.CompanyPhoto(game, co, Modifier.fillMaxWidth().clickable { photo = co }) }
+        }
         items(shown, key = { it.id }) { c -> CadetRow(game, c, billetOf[c.id]) { dossierId = c.id } }
     }
 
+    photo?.let { co ->
+        androidx.compose.ui.window.Dialog(onDismissRequest = { photo = null }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+            androidx.compose.material3.Surface(Modifier.fillMaxWidth().padding(8.dp), shape = MaterialTheme.shapes.medium) {
+                Column(Modifier.padding(8.dp)) {
+                    com.example.ui.components.CompanyPhoto(game, co, Modifier.fillMaxWidth())
+                    TextButton(onClick = { photo = null }, modifier = Modifier.align(Alignment.End)) { Text("Close") }
+                }
+            }
+        }
+    }
     game.cadet(dossierId)?.let { c ->
         DossierDialog(game, c, billetOf[c.id], onMentor = { a -> onMentor(c.id, a) }, onDismiss = { dossierId = null })
     }

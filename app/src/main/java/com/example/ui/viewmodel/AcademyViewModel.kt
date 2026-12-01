@@ -79,8 +79,8 @@ class AcademyViewModel(app: Application) : AndroidViewModel(app) {
 
     fun advanceWeek() {
         val current = _ui.value.game ?: return
-        if (current.academy.pendingDilemmaId != null) {
-            _ui.update { it.copy(message = "Settle the decision on your desk before advancing.") }
+        AcademyActions.advanceBlocker(current)?.let { why ->
+            _ui.update { it.copy(message = why) }
             return
         }
         val result = AcademySimulationEngine.resolveWeek(current)
@@ -109,6 +109,7 @@ class AcademyViewModel(app: Application) : AndroidViewModel(app) {
     fun mentor(cadetId: String, a: Attribute) { _ui.value.game?.let { apply(AcademyActions.mentor(it, cadetId, a)) } }
     fun appoint(b: Billet, cadetId: String) { _ui.value.game?.let { apply(AcademyActions.appoint(it, b, cadetId)) } }
     fun vacate(b: Billet) = mutate { AcademyActions.vacate(it, b) }
+    fun adjournBoard() { _ui.value.game?.let { apply(AcademyActions.adjournBoard(it)) } }
     fun confer(a: com.example.domain.model.Award, cadetId: String) { _ui.value.game?.let { apply(AcademyActions.confer(it, a, cadetId)) } }
     fun settleReview(index: Int, revoke: Boolean) { _ui.value.game?.let { apply(AcademyActions.settleReview(it, index, revoke)) } }
     fun resolveDilemma(choice: Int) { _ui.value.game?.let { apply(AcademyActions.resolveDilemma(it, choice)) } }

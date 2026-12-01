@@ -213,6 +213,8 @@ data class AcademyState(
     val rngSeed: Long = 1L,
     /** Board awards conferred this academic year. */
     val boardUsed: Map<Award, Int> = emptyMap(),
+    /** The annual Awards Board has met and adjourned this year. */
+    val boardAdjourned: Boolean = false,
     /** Awards called into question, awaiting the Commandant's decision. */
     val reviews: List<AwardReview> = emptyList(),
     /** Building tiers that differ from where they started (see [Building.startTier]). */

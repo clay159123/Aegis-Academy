@@ -78,6 +78,7 @@ fun CommandScreen(
     val a = game.academy
     val extra = LocalAcademyColors.current
     val pending = Dilemmas.decode(a.pendingDilemmaId, game)
+    val boardOpen = com.example.domain.AwardRules.boardInSession(a)
     Column(Modifier.fillMaxSize().padding(contentPadding)) {
         LazyColumn(
             Modifier.weight(1f),
@@ -142,12 +143,11 @@ fun CommandScreen(
                     TextButton(onClick = onOpenAwards) { Text("Open reviews") }
                 }
             }
-            val boardLeft = com.example.domain.model.Award.entries.filter { it.isBoard }.sumOf { com.example.domain.AwardRules.remaining(a, it) }
-            if (boardLeft > 0 && a.semester == Semester.SPRING && a.week >= 8) item {
-                StoneCard(title = "Awards Board") {
-                    Text("$boardLeft board ${if (boardLeft == 1) "award remains" else "awards remain"} to confer before Commissioning. Unused allotments lapse.",
+            if (boardOpen) item {
+                StoneCard(title = "The Annual Awards Board") {
+                    Text("The year's end has come. Before Commissioning, choose who receives the Cadet of the Year Medal, the Superintendent's Laurel and the Commandant's Commendation.",
                         style = MaterialTheme.typography.bodyMedium)
-                    TextButton(onClick = onOpenAwards) { Text("Convene the board") }
+                    Button(onClick = onOpenAwards, modifier = Modifier.padding(top = 8.dp)) { Text("Convene the Awards Board") }
                 }
             }
             val vacant = Billet.entries.filter { it !in a.billets }
@@ -198,13 +198,17 @@ fun CommandScreen(
         // Advance Week command bar
         Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 16.dp, vertical = 10.dp)) {
             Button(
-                onClick = onAdvance,
+                onClick = if (boardOpen && pending == null) onOpenAwards else onAdvance,
                 enabled = pending == null,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
                 shape = MaterialTheme.shapes.small
             ) {
                 Text(
-                    if (pending != null) "Settle the decision on your desk" else advanceLabel(a),
+                    when {
+                        pending != null -> "Settle the decision on your desk"
+                        boardOpen -> "Convene the Awards Board"
+                        else -> advanceLabel(a)
+                    },
                     style = MaterialTheme.typography.titleMedium
                 )
             }

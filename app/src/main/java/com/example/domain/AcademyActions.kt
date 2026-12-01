@@ -91,12 +91,28 @@ object AcademyActions {
     /** Confers a board award on one of the board's candidates, within the annual limit. */
     fun confer(state: GameState, award: com.example.domain.model.Award, cadetId: String): Outcome {
         if (!award.isBoard) return Outcome.Refused("${award.title} is earned, not conferred.")
+        if (!AwardRules.boardInSession(state.academy)) return Outcome.Refused("The Awards Board sits in the final week of the Spring term.")
         if (AwardRules.remaining(state.academy, award) <= 0) return Outcome.Refused("This year's ${award.title} allotment is used.")
         val cadet = state.cadet(cadetId) ?: return Outcome.Refused("That cadet is no longer at the academy.")
         if (AwardRules.candidates(state, award).none { it.id == cadetId }) return Outcome.Refused("${cadet.formalName} is not on the board's list for ${award.title}.")
         val pinned = AwardRules.pin(state, cadetId, award)
         val used = state.academy.boardUsed + (award to (state.academy.boardUsed[award] ?: 0) + 1)
         return Outcome.Ok(pinned.copy(academy = pinned.academy.copy(boardUsed = used)), "${award.title} conferred on ${cadet.formalName}.")
+    }
+
+    /** Closes this year's Awards Board; unused allotments lapse. */
+    fun adjournBoard(state: GameState): Outcome {
+        if (!AwardRules.boardInSession(state.academy)) return Outcome.Refused("The Awards Board is not in session.")
+        val n = state.academy.boardUsed.values.sum()
+        return Outcome.Ok(state.copy(academy = state.academy.copy(boardAdjourned = true)),
+            "The Awards Board adjourned, having conferred $n ${if (n == 1) "award" else "awards"}.")
+    }
+
+    /** Why the week can't advance yet, if anything stands in the way. */
+    fun advanceBlocker(state: GameState): String? = when {
+        state.academy.pendingDilemmaId != null -> "Settle the decision on your desk before advancing."
+        AwardRules.boardInSession(state.academy) -> "The Awards Board must meet before Commissioning."
+        else -> null
     }
 
     /** Settles a conduct review: revoke the award (honor up, cadet morale down) or let it stand (honor down). */

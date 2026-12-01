@@ -390,6 +390,7 @@ object AcademySimulationEngine {
                 billets = billets,
                 // A new academic year: the awards board starts fresh
                 boardUsed = emptyMap(),
+                boardAdjourned = false,
                 classSizes = academy.classSizes + ((academy.year + 4) to intake)
             ),
             cadets = remaining + plebes,

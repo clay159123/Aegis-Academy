@@ -138,7 +138,7 @@ fun AcademyApp(vm: AcademyViewModel) {
                 onTalkWavering = vm::talkWavering, onLighten = vm::lightenLoad, onGrantDenied = vm::grantDenied)
             Tab.REGALIA -> RegaliaScreen(
                 game, padding, regaliaPage, onPage = { regaliaPage = it },
-                onUniform = vm::setUniform, onConfer = vm::confer, onSettleReview = vm::settleReview
+                onUniform = vm::setUniform, onConfer = vm::confer, onSettleReview = vm::settleReview, onAdjourn = vm::adjournBoard
             )
         }
     }

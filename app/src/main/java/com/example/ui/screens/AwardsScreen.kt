@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Button
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -74,10 +77,13 @@ fun AwardsScreen(
     game: GameState,
     contentPadding: PaddingValues,
     onConfer: (Award, String) -> Unit,
-    onSettleReview: (Int, Boolean) -> Unit
+    onSettleReview: (Int, Boolean) -> Unit,
+    onAdjourn: () -> Unit = {}
 ) {
     val extra = LocalAcademyColors.current
     val a = game.academy
+    val inSession = AwardRules.boardInSession(a)
+    var confirmAdjourn by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     LazyColumn(
         Modifier.fillMaxSize().padding(contentPadding),
         contentPadding = PaddingValues(16.dp),
@@ -107,11 +113,20 @@ fun AwardsScreen(
         }
         item {
             Text("AWARDS BOARD", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
-            Text("The academy's highest honors are yours to confer, from the board's short list, up to each award's yearly allotment. Allotments renew at Commissioning.",
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (inSession) {
+                StoneCard(title = "The Board Is in Session") {
+                    Text("Choose this year's recipients from each short list, up to each award's allotment. When you're done, adjourn the board. Unused allotments lapse, and Commissioning follows.",
+                        style = MaterialTheme.typography.bodyMedium)
+                    Button(onClick = { confirmAdjourn = true }, modifier = Modifier.padding(top = 8.dp)) { Text("Adjourn the Board") }
+                }
+            } else Text(
+                if (a.boardAdjourned) "This year's board has adjourned. It meets again in the final week of next year's Spring term."
+                else "The Awards Board meets once a year, in the final week of the Spring term (Week 12), just before Commissioning. Until then, these are the cadets in the running.",
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
         Award.entries.filter { it.isBoard }.forEach { award ->
-            item(key = award.name) { BoardCard(game, award, onConfer) }
+            item(key = award.name) { BoardCard(game, award, inSession, onConfer) }
         }
         item {
             StoneCard(title = "Registry of Awards") {
@@ -136,6 +151,16 @@ fun AwardsScreen(
             }
         }
     }
+    if (confirmAdjourn) {
+        val unused = Award.entries.filter { it.isBoard }.sumOf { AwardRules.remaining(a, it) }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmAdjourn = false },
+            title = { Text("Adjourn the Awards Board?") },
+            text = { Text(if (unused > 0) "$unused ${if (unused == 1) "award goes" else "awards go"} unconferred this year and will lapse." else "Every award this year has been conferred.") },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { confirmAdjourn = false; onAdjourn() }) { Text("Adjourn") } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmAdjourn = false }) { Text("Keep deliberating") } }
+        )
+    }
 }
 
 private fun placement(k: AwardKind) = when (k) {
@@ -146,7 +171,7 @@ private fun placement(k: AwardKind) = when (k) {
 }
 
 @Composable
-private fun BoardCard(game: GameState, award: Award, onConfer: (Award, String) -> Unit) {
+private fun BoardCard(game: GameState, award: Award, inSession: Boolean, onConfer: (Award, String) -> Unit) {
     val extra = LocalAcademyColors.current
     val left = AwardRules.remaining(game.academy, award)
     val candidates = AwardRules.candidates(game, award)
@@ -161,7 +186,7 @@ private fun BoardCard(game: GameState, award: Award, onConfer: (Award, String) -
         }
         val holders = game.cadets.filter { it.holds(award) }
         if (holders.isNotEmpty()) Text("Worn by ${holders.joinToString { it.formalName }}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
-        SectionLabel("Board's short list")
+        SectionLabel(if (inSession) "Board's short list" else "In the running")
         if (candidates.isEmpty()) Text("No cadet currently meets the criteria.", style = MaterialTheme.typography.bodyMedium)
         candidates.forEach { c ->
             Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -171,10 +196,10 @@ private fun BoardCard(game: GameState, award: Award, onConfer: (Award, String) -
                     Text(c.fullName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                     Text("${c.classYear.title} · ${c.company.title} · ${standing(award, c)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                FilledTonalButton(onClick = { onConfer(award, c.id) }, enabled = left > 0) { Text("Confer") }
+                if (inSession) FilledTonalButton(onClick = { onConfer(award, c.id) }, enabled = left > 0) { Text("Confer") }
             }
         }
-        if (left == 0) Text("This year's allotment is used. It renews at Commissioning.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (left == 0 && inSession) Text("This year's allotment is used.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

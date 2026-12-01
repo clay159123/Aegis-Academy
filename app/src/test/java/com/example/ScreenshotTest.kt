@@ -81,6 +81,7 @@ class ScreenshotTest {
         }
         val c = s.cadets.first { it.awards.isNotEmpty() }
         s = s.copy(academy = s.academy.copy(reviews = listOf(com.example.domain.model.AwardReview(c.id, c.awards.keys.first(), "11 demerits this term"))))
+        s = s.copy(academy = s.academy.copy(semester = com.example.domain.model.Semester.SPRING, week = 12))
         shoot("awards") { com.example.ui.screens.AwardsScreen(s, PaddingValues(), { _, _ -> }, { _, _ -> }) }
     }
     private fun campusAt(tiers: (com.example.domain.model.Building) -> Int, sem: com.example.domain.model.Semester, projects: List<com.example.domain.model.Project> = emptyList()): com.example.domain.model.GameState {
@@ -179,6 +180,11 @@ class ScreenshotTest {
             }
         })
         shoot("wavering") { CorpsScreen(s, PaddingValues(), { _, _ -> }, { _, _ -> }, {}) }
+    }
+    @Test fun companyPhoto() {
+        var s = StarterAcademy.create(42)
+        repeat(26) { s = AcademySimulationEngine.resolveWeek(s.copy(academy = s.academy.copy(pendingDilemmaId = null))).state }
+        shoot("company_photo") { com.example.ui.components.CompanyPhoto(s, com.example.domain.model.Company.BRAVO) }
     }
     @Test fun briefing() {
         var s = StarterAcademy.create(42)
