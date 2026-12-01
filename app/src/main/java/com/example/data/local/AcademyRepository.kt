@@ -80,6 +80,7 @@ class AcademyRepository(private val dao: AcademyDao) {
             boardUsedCsv = encodeAwards(academy.boardUsed),
             boardAdjourned = academy.boardAdjourned,
             appointmentsPending = academy.appointmentsPending,
+            squadLeadersPending = academy.squadLeadersPending,
             campusCsv = academy.campus.entries.joinToString(";") { "${it.key.name}=${it.value}" },
             classSizesCsv = academy.classSizes.entries.joinToString(";") { "${it.key}=${it.value}" },
             projectsCsv = academy.projects.joinToString(";") { "${it.building.name}=${it.toTier}:${it.weeksLeft}" },
@@ -101,6 +102,7 @@ class AcademyRepository(private val dao: AcademyDao) {
             boardUsed = decodeAwards(boardUsedCsv),
             boardAdjourned = boardAdjourned,
             appointmentsPending = appointmentsPending,
+            squadLeadersPending = squadLeadersPending,
             classSizes = pairs(classSizesCsv).mapNotNull { (k, v) -> (k.toIntOrNull() ?: return@mapNotNull null) to (v.toIntOrNull() ?: return@mapNotNull null) }.toMap(),
             campus = pairs(campusCsv).mapNotNull { (k, v) ->
                 val b = Building.entries.firstOrNull { it.name == k } ?: return@mapNotNull null

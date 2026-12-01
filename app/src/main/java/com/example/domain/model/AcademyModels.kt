@@ -17,7 +17,10 @@ enum class ClassYear(val title: String, val formal: String, val stripes: Int) {
     val next: ClassYear? get() = entries.getOrNull(ordinal + 1)
 }
 
-enum class Company(val title: String) { ALPHA("Alpha"), BRAVO("Bravo"), CHARLIE("Charlie"), DELTA("Delta") }
+/** The four companies. [color] marks the company on shoulder boards and its guidon (placeholder colors). */
+enum class Company(val title: String, val color: Long) {
+    ALPHA("Alpha", 0xFF9E2A2B), BRAVO("Bravo", 0xFF2F5D9E), CHARLIE("Charlie", 0xFF2F7A4F), DELTA("Delta", 0xFF6B4A9A)
+}
 
 /** The five service attributes every cadet is developed in. */
 enum class Attribute(val title: String, val short: String) {
@@ -249,6 +252,8 @@ data class AcademyState(
     val boardUsed: Map<Award, Int> = emptyMap(),
     /** Between academic years every billet is filled anew at the Appointments Board. */
     val appointmentsPending: Boolean = false,
+    /** Squad leaders are chosen at mid-year, between the Fall and Spring terms. */
+    val squadLeadersPending: Boolean = false,
     /** The annual Awards Board has met and adjourned this year. */
     val boardAdjourned: Boolean = false,
     /** Awards called into question, awaiting the Commandant's decision. */

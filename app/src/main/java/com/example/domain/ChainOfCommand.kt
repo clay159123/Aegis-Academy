@@ -70,8 +70,27 @@ object ChainOfCommand {
     fun candidates(cadets: List<Cadet>, b: Billet): List<Cadet> = cadets.filter { eligible(b, it) }
         .sortedByDescending { fit(b.role, it) }
 
-    /** The board's recommended slate: every billet filled, senior billets chosen first. */
-    fun recommend(state: GameState): Map<Billet, String> = fillVacancies(emptyMap(), state.cadets).first
+    /** The billets filled at the start of the year: everything but the squad leaders. */
+    val yearBillets: List<Billet> get() = Billet.entries.filter { it.role != BilletRole.SQUAD_LEADER }
+    /** The billets filled at mid-year. */
+    val squadBillets: List<Billet> get() = Billet.entries.filter { it.role == BilletRole.SQUAD_LEADER }
+
+    /** Which board is due, and the billets it fills. */
+    fun boardBillets(state: GameState): List<Billet>? = when {
+        state.academy.appointmentsPending -> yearBillets
+        state.academy.squadLeadersPending -> squadBillets
+        else -> null
+    }
+
+    /** The board's recommended slate for [billets], senior billets chosen first, skipping cadets already serving. */
+    fun recommend(state: GameState, billets: List<Billet> = boardBillets(state) ?: Billet.entries): Map<Billet, String> {
+        val keep = state.academy.billets.filterKeys { it !in billets }
+        val out = mutableMapOf<Billet, String>()
+        billets.forEach { b ->
+            candidates(state.cadets, b).firstOrNull { it.id !in out.values && it.id !in keep.values }?.let { out[b] = it.id }
+        }
+        return out
+    }
 
     /** How effective the holder of [b] is (0..100), for the weekly effects. */
     fun effectiveness(b: Billet, c: Cadet): Double = fit(b.role, c)

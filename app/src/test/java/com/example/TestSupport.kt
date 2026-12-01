@@ -13,6 +13,9 @@ fun GameState.appointed(): GameState =
 /** A new career with its first appointments made. */
 fun newAcademy(seed: Long): GameState = StarterAcademy.create(seed).appointed()
 
-/** One week, making the year's appointments first when they're due. */
-fun stepWeek(s: GameState): AcademySimulationEngine.TurnResult =
-    AcademySimulationEngine.resolveWeek(if (s.academy.appointmentsPending) s.appointed() else s)
+/** One week, making the year's or mid-year appointments first when they're due. */
+fun stepWeek(s: GameState): AcademySimulationEngine.TurnResult {
+    var x = s
+    while (x.academy.appointmentsPending || x.academy.squadLeadersPending) x = x.appointed()
+    return AcademySimulationEngine.resolveWeek(x)
+}

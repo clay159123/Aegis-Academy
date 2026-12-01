@@ -206,6 +206,7 @@ fun CommandScreen(
                 Text(
                     when {
                         a.appointmentsPending -> "Make the year's appointments"
+                        a.squadLeadersPending -> "Choose the squad leaders"
                         pending != null -> "Settle the decision on your desk"
                         boardOpen -> "Convene the Awards Board"
                         else -> advanceLabel(a)

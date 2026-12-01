@@ -75,25 +75,31 @@ fun AppointmentsBoard(game: GameState, onConfirm: (Map<Billet, String>) -> Unit)
     val slate = remember { mutableStateMapOf<Billet, String>() }
     var open by remember { mutableStateOf<Billet?>(null) }
     var confirmVacant by remember { mutableStateOf(false) }
-    val recommended = remember(game.cadets) { ChainOfCommand.recommend(game) }
-    val holderOf = slate.entries.associate { it.value to it.key }
+    val billets = ChainOfCommand.boardBillets(game) ?: Billet.entries
+    val squads = billets.all { it.role == BilletRole.SQUAD_LEADER }
+    val recommended = remember(game.cadets) { ChainOfCommand.recommend(game, billets) }
+    val serving = game.academy.billets.filterKeys { it !in billets }.entries.associate { it.value to it.key }
+    val holderOf = serving + slate.entries.associate { it.value to it.key }
 
     Dialog(onDismissRequest = {}, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = false, dismissOnClickOutside = false)) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(Modifier.fillMaxSize()) {
                 Column(Modifier.padding(16.dp)) {
-                    Text("APPOINTMENTS BOARD", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
-                    Text("Year ${game.academy.year}. Choose the corps' leaders for the year ahead. Tap a position to see who is eligible and how each would do.",
+                    Text(if (squads) "SQUAD LEADER BOARD" else "APPOINTMENTS BOARD", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+                    Text(if (squads) "Mid-year. A term in, you know your cadets: choose a leader for each squad before the Spring term. Tap a squad to see who is eligible and how each would do."
+                        else "Year ${game.academy.year}. Choose the corps' leaders for the year ahead. Squad leaders are chosen at mid-year. Tap a position to see who is eligible and how each would do.",
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         OutlinedButton(onClick = { slate.clear(); slate.putAll(recommended) }) { Text("Fill with recommendations") }
-                        Pill("${slate.size} of ${Billet.entries.size} filled", if (slate.size == Billet.entries.size) extra.positive else extra.brass)
+                        Pill("${slate.size} of ${billets.size} filled", if (slate.size == billets.size) extra.positive else extra.brass)
                     }
                 }
                 LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
-                    BOARD_SECTIONS.forEach { (title, billets) ->
+                    BOARD_SECTIONS.forEach { (title, section) ->
+                        val here = section.filter { it in billets }
+                        if (here.isEmpty()) return@forEach
                         item(key = title) { SectionLabel(title, Modifier.padding(top = 8.dp)) }
-                        billets.forEach { b ->
+                        here.forEach { b ->
                             item(key = b.name) {
                                 val chosen = game.cadet(slate[b])
                                 Column(Modifier.fillMaxWidth().clickable { open = if (open == b) null else b }.padding(vertical = 6.dp)) {
@@ -112,7 +118,7 @@ fun AppointmentsBoard(game: GameState, onConfirm: (Map<Billet, String>) -> Unit)
                                             Text(roleBlurb(b.role), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             val candidates = ChainOfCommand.candidates(game.cadets, b)
                                             if (candidates.isEmpty()) Text("No eligible cadet.", style = MaterialTheme.typography.bodySmall)
-                                            candidates.take(8).forEach { c ->
+                                            candidates.filter { it.id !in serving }.take(8).forEach { c ->
                                                 CandidateRow(game, b, c, holderOf[c.id], isRecommended = recommended[b] == c.id, selected = slate[b] == c.id) {
                                                     holderOf[c.id]?.let { slate.remove(it) }
                                                     slate[b] = c.id
@@ -129,8 +135,8 @@ fun AppointmentsBoard(game: GameState, onConfirm: (Map<Billet, String>) -> Unit)
                     }
                 }
                 Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(16.dp)) {
-                    Button(onClick = { if (slate.size < Billet.entries.size) confirmVacant = true else onConfirm(slate.toMap()) }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Confirm the appointments")
+                    Button(onClick = { if (slate.size < billets.size) confirmVacant = true else onConfirm(slate.toMap()) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (squads) "Confirm the squad leaders" else "Confirm the appointments")
                     }
                 }
             }
@@ -138,7 +144,7 @@ fun AppointmentsBoard(game: GameState, onConfirm: (Map<Billet, String>) -> Unit)
         if (confirmVacant) androidx.compose.material3.AlertDialog(
             onDismissRequest = { confirmVacant = false },
             title = { Text("Leave billets open?") },
-            text = { Text("${Billet.entries.size - slate.size} positions are still open. Units without leaders lose morale until they're filled. You can appoint them later from the Corps tab.") },
+            text = { Text("${billets.size - slate.size} positions are still open. Units without leaders lose morale until they're filled. You can appoint them later from the Corps tab.") },
             confirmButton = { TextButton(onClick = { confirmVacant = false; onConfirm(slate.toMap()) }) { Text("Confirm anyway") } },
             dismissButton = { TextButton(onClick = { confirmVacant = false }) { Text("Keep choosing") } }
         )

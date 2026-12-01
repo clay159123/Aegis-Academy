@@ -95,7 +95,7 @@ fun CompanyPhoto(game: GameState, company: Company, modifier: Modifier = Modifie
                     lineTo(poleX - fw * 0.65f, captionH + fh * 0.16f); lineTo(poleX - fw * 0.9f, captionH + fh * 0.26f)
                     lineTo(poleX, captionH + fh * 0.26f); close()
                 }
-                drawPath(flag, Color(0xFF8C1D28))
+                drawPath(flag, Color(company.color))
                 drawPath(flag, Color(0xFFD9AE4F), style = Stroke(W * 0.003f))
                 val letter = measurer.measure(company.title.first().toString(), TextStyle(fontFamily = CinzelFont, fontWeight = FontWeight.Bold, fontSize = (fh * 0.12f / density).sp, color = Color(0xFFF2E3BC)))
                 drawText(letter, topLeft = Offset(poleX - fw * 0.42f - letter.size.width / 2f, captionH + fh * 0.16f - letter.size.height / 2f))
@@ -110,7 +110,7 @@ fun CompanyPhoto(game: GameState, company: Company, modifier: Modifier = Modifie
                     val rowW = spacing * (row.size - 1)
                     val startX = W / 2 - rowW / 2 + offset - w / 2 - fw * 0.08f
                     row.forEachIndexed { i, c ->
-                        val look = CadetLook(game.uniform, UniformRules.rankOf(game, c), specialty = c.specialty)
+                        val look = CadetLook.of(game, c)
                         val box = Rect(Offset(startX + i * spacing, top), Size(w, h))
                         // Waist-up, as in every portrait: the row in front hides the rest
                         clipRect(top = captionH, bottom = top + h * 0.53f) { drawCadetFigure(box, c, look) }

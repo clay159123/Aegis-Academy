@@ -105,24 +105,37 @@ object AcademyActions {
             "The Awards Board adjourned, having conferred $n ${if (n == 1) "award" else "awards"}.")
     }
 
-    /** The Appointments Board: install the year's slate of billet holders. */
+    /**
+     * The Appointments Board (start of year) or Squad Leader Board (mid-year): installs the slate for that
+     * board's billets, keeping whoever holds the others.
+     */
     fun confirmAppointments(state: GameState, slate: Map<Billet, String>): Outcome {
-        val seen = mutableSetOf<String>()
+        val billets = ChainOfCommand.boardBillets(state) ?: return Outcome.Refused("No board is sitting.")
+        val keep = state.academy.billets.filterKeys { it !in billets }
+        val seen = keep.values.toMutableSet()
         slate.forEach { (b, id) ->
+            if (b !in billets) return Outcome.Refused("${b.title} is not this board's to fill.")
             val c = state.cadet(id) ?: return Outcome.Refused("A chosen cadet is no longer at the academy.")
             if (!ChainOfCommand.eligible(b, c)) return Outcome.Refused("${c.formalName} is not eligible for ${b.title}.")
             if (!seen.add(id)) return Outcome.Refused("${c.formalName} can hold only one billet.")
         }
-        val vacant = Billet.entries.size - slate.size
+        val vacant = billets.size - slate.size
+        val squads = billets.first().role == com.example.domain.model.BilletRole.SQUAD_LEADER
         return Outcome.Ok(
-            state.copy(academy = state.academy.copy(billets = slate, appointmentsPending = false)),
-            "The year's appointments are made" + if (vacant > 0) ", with $vacant ${if (vacant == 1) "billet" else "billets"} left vacant." else "."
+            state.copy(academy = state.academy.copy(
+                billets = keep + slate,
+                appointmentsPending = if (squads) state.academy.appointmentsPending else false,
+                squadLeadersPending = if (squads) false else state.academy.squadLeadersPending
+            )),
+            (if (squads) "The squad leaders are chosen" else "The year's appointments are made") +
+                if (vacant > 0) ", with $vacant ${if (vacant == 1) "billet" else "billets"} left vacant." else "."
         )
     }
 
     /** Why the week can't advance yet, if anything stands in the way. */
     fun advanceBlocker(state: GameState): String? = when {
         state.academy.appointmentsPending -> "Make the year's appointments before the term begins."
+        state.academy.squadLeadersPending -> "Choose the squad leaders before the Spring term begins."
         state.academy.pendingDilemmaId != null -> "Settle the decision on your desk before advancing."
         AwardRules.boardInSession(state.academy) -> "The Awards Board must meet before Commissioning."
         else -> null

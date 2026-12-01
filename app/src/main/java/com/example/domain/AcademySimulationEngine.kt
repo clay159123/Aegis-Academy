@@ -154,8 +154,10 @@ object AcademySimulationEngine {
         // Squads: the squad leader looks after his cadets' morale and steadies the doubters
         fun squadLeader(c: Cadet) = holder(Billet.of(BilletRole.SQUAD_LEADER, c.company, c.squad))
         fun sqEff(c: Cadet, l: Cadet) = eff(Billet.of(BilletRole.SQUAD_LEADER, c.company, c.squad), l)
-        val squadMorale = { c: Cadet -> squadLeader(c)?.let { if (it.id == c.id) 0.0 else (sqEff(c, it) - 50) / 15 } ?: -2.0 }
-        val squadSteadiness = { c: Cadet -> squadLeader(c)?.let { 1.0 - ((sqEff(c, it) - 40) / 40).coerceIn(0.0, 1.0) * 0.25 } ?: 1.15 }
+        // Squads have no leaders in the Fall (they're chosen at mid-year), so a vacancy only hurts in the Spring
+        val spring = start.semester == Semester.SPRING
+        val squadMorale = { c: Cadet -> squadLeader(c)?.let { if (it.id == c.id) 0.0 else (sqEff(c, it) - 50) / 15 } ?: if (spring) -2.0 else 0.0 }
+        val squadSteadiness = { c: Cadet -> squadLeader(c)?.let { 1.0 - ((sqEff(c, it) - 40) / 40).coerceIn(0.0, 1.0) * 0.25 } ?: if (spring) 1.15 else 1.0 }
         val juniorCorps = junior(Billet.DEPUTY_COMMANDER)
         val juniorCompanies = Company.entries.filter { co -> junior(Billet.of(BilletRole.COMPANY_COMMANDER, co)) || junior(Billet.of(BilletRole.EXECUTIVE_OFFICER, co)) }.toSet()
         val billetIds = billetHolders.values.map { it.id }.toSet()
@@ -266,7 +268,8 @@ object AcademySimulationEngine {
         // 6) Advance the calendar
         academy = when {
             academy.week < AcademyState.WEEKS_PER_SEMESTER -> academy.copy(week = academy.week + 1)
-            academy.semester == Semester.FALL -> academy.copy(semester = Semester.SPRING, week = 1)
+            // Mid-year: the Squad Leader Board meets before the Spring term
+            academy.semester == Semester.FALL -> academy.copy(semester = Semester.SPRING, week = 1, squadLeadersPending = true)
             else -> academy.copy(year = academy.year + 1, semester = Semester.FALL, week = 1)
         }
         if (academy.week == 1) cadets = cadets.map { it.copy(demerits = 0) }

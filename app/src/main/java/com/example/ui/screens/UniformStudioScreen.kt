@@ -123,7 +123,8 @@ fun UniformStudioScreen(game: GameState, contentPadding: PaddingValues, onChange
                                 .padding(6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            CadetFigure(mannequin(r), CadetLook(u, r, mode, specialty = com.example.domain.model.Specialty.entries.getOrNull(r.ordinal % 7 - 1)), 170.dp)
+                            CadetFigure(mannequin(r), CadetLook(u, r, mode, specialty = com.example.domain.model.Specialty.entries.getOrNull(r.ordinal % 7 - 1), company = Company.entries[r.ordinal % 4],
+                                corpsStaff = r == CadetRank.FIRST_CAPTAIN || r == CadetRank.MAJOR || r == CadetRank.COMMAND_SERGEANT_MAJOR), 170.dp)
                             Text(r.short, style = MaterialTheme.typography.labelSmall, color = if (isSel) extra.brass else MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
