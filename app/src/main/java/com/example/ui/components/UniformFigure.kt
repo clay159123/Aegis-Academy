@@ -284,8 +284,10 @@ private fun DrawScope.drawFieldDetails(box: Rect, look: CadetLook) {
     val tabTop = 0.296f
     val tabH = 0.052f
     val ink = Color(0xFF151614)
-    drawRoundRect(Color(0xFFC9C3A8), Offset(x(0.455f), y(tabTop)), Size(W * 0.09f, H * tabH), androidx.compose.ui.geometry.CornerRadius(W * 0.008f))
-    drawRoundRect(ink.copy(alpha = 0.6f), Offset(x(0.455f), y(tabTop)), Size(W * 0.09f, H * tabH), androidx.compose.ui.geometry.CornerRadius(W * 0.008f), style = Stroke(W * 0.004f))
+    // The tab is part of the uniform: the camo's base color, a touch lighter, with a faint stitched seam
+    val tabFill = lerp(Color(look.uniform.fieldPattern.base), Color.White, 0.16f)
+    drawRect(tabFill, Offset(x(0.458f), y(tabTop)), Size(W * 0.084f, H * tabH))
+    drawRect(Color.Black.copy(alpha = 0.22f), Offset(x(0.458f), y(tabTop)), Size(W * 0.084f, H * tabH), style = Stroke(W * 0.003f))
     val n = look.rank.chevrons
     val extraMark = look.rank == CadetRank.LIEUTENANT || look.rank == CadetRank.FIRST_CAPTAIN
     val step = 0.0095f
