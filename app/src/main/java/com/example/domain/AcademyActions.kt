@@ -27,6 +27,8 @@ object AcademyActions {
         return state.copy(curriculum = state.curriculum.copy(hours = state.curriculum.hours + (pillar to allowed)))
     }
 
+    fun setUniform(state: GameState, u: com.example.domain.model.UniformConfig): GameState = state.copy(uniform = u)
+
     fun setRigor(state: GameState, rigor: Rigor): GameState = state.copy(curriculum = state.curriculum.copy(rigor = rigor))
 
     fun mentor(state: GameState, cadetId: String, focus: Attribute): Outcome {

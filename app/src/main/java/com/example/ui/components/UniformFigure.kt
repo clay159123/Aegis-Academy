@@ -1,0 +1,419 @@
+package com.example.ui.components
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.lerp
+import com.example.domain.UniformRules
+import com.example.domain.model.Belts
+import com.example.domain.model.ButtonRows
+import com.example.domain.model.Cadet
+import com.example.domain.model.CadetRank
+import com.example.domain.model.FieldCover
+import com.example.domain.model.FieldPattern
+import com.example.domain.model.GameState
+import com.example.domain.model.Headgear
+import com.example.domain.model.UniformConfig
+import com.example.domain.model.UniformMode
+import kotlin.math.cos
+import kotlin.math.sin
+
+/** Figure height divided by width. */
+const val FIGURE_ASPECT = 2.4f
+/** Where the top of the head sits, as a fraction of figure height. */
+const val HEAD_TOP = 0.065f
+
+/** Everything about how one cadet is dressed: the academy's uniform, their rank and which uniform they wear. */
+data class CadetLook(
+    val uniform: UniformConfig,
+    val rank: CadetRank,
+    val mode: UniformMode = UniformMode.PARADE,
+    val headgear: Boolean = true
+) {
+    companion object {
+        fun of(state: GameState, c: Cadet, mode: UniformMode = UniformMode.PARADE) =
+            CadetLook(state.uniform, UniformRules.rankOf(state, c), mode)
+    }
+}
+
+private fun c(argb: Long) = Color(argb)
+private val Brass = Color(0xFFD9AE4F)
+private val BrassDark = Color(0xFF9A7124)
+private val ShoeBlack = Color(0xFF141416)
+private val White = Color(0xFFF4F2EE)
+private val WhiteShade = Color(0xFFD9D6CF)
+
+/**
+ * Draws a standing cadet inside [box] (width:height 1:2.4), front view, arms at the sides.
+ * Parade: West Point–style dress coatee with braid-linked button rows, standing collar, sleeve chevrons
+ * for rank and service hashmarks for class year, belts, officer sash and sabre, trousers and headgear
+ * with plume. Field: camouflage blouse and trousers, boots and a field cover.
+ */
+fun DrawScope.drawCadetFigure(box: Rect, cadet: Cadet, look: CadetLook) {
+    val W = box.width; val H = box.height
+    fun x(f: Float) = box.left + W * f
+    fun y(f: Float) = box.top + H * f
+    val skin = Color(cadet.skinTone.argb)
+    val skinShadow = Color(cadet.skinTone.shadowArgb)
+    val u = look.uniform
+    val field = look.mode == UniformMode.FIELD
+
+    // ---- Shapes shared by both uniforms ----
+    fun leg(left: Boolean): Path = Path().apply {
+        val (a, b) = if (left) 0.315f to 0.495f else 0.505f to 0.685f
+        moveTo(x(a), y(0.44f)); lineTo(x(b), y(0.44f))
+        lineTo(x(if (left) b - 0.01f else b - 0.02f), y(0.95f))
+        lineTo(x(if (left) a + 0.02f else a + 0.01f), y(0.95f)); close()
+    }
+    fun sleeve(left: Boolean): Path = Path().apply {
+        if (left) {
+            moveTo(x(0.215f), y(0.215f)); quadraticTo(x(0.15f), y(0.24f), x(0.155f), y(0.30f))
+            lineTo(x(0.175f), y(0.47f)); lineTo(x(0.275f), y(0.47f)); lineTo(x(0.30f), y(0.27f)); close()
+        } else {
+            moveTo(x(0.785f), y(0.215f)); quadraticTo(x(0.85f), y(0.24f), x(0.845f), y(0.30f))
+            lineTo(x(0.825f), y(0.47f)); lineTo(x(0.725f), y(0.47f)); lineTo(x(0.70f), y(0.27f)); close()
+        }
+    }
+    val torso = Path().apply {
+        moveTo(x(0.215f), y(0.215f))
+        quadraticTo(x(0.30f), y(0.195f), x(0.40f), y(0.19f))
+        lineTo(x(0.60f), y(0.19f))
+        quadraticTo(x(0.70f), y(0.195f), x(0.785f), y(0.215f))
+        lineTo(x(0.70f), y(0.30f))
+        lineTo(x(0.68f), y(0.435f))
+        lineTo(x(0.5f), y(if (field) 0.47f else 0.46f))
+        lineTo(x(0.32f), y(0.435f))
+        lineTo(x(0.30f), y(0.30f))
+        close()
+    }
+
+    // ---- Legs and feet ----
+    if (field) {
+        for (l in listOf(true, false)) drawCamo(leg(l), u.fieldPattern, cadet.faceSeed + if (l) 11 else 23, W)
+        // Boots
+        for (l in listOf(true, false)) {
+            val cx = if (l) 0.40f else 0.60f
+            drawRoundRect(Color(0xFF3A2E22), Offset(x(cx - 0.095f), y(0.865f)), Size(W * 0.19f, H * 0.12f), androidx.compose.ui.geometry.CornerRadius(W * 0.03f))
+            drawRect(Color(0xFF2A2119), Offset(x(cx - 0.095f), y(0.965f)), Size(W * 0.2f, H * 0.018f))
+        }
+    } else {
+        val t = u.trousers
+        for (l in listOf(true, false)) {
+            drawPath(leg(l), c(t.argb))
+            if (t.stripeArgb == null) drawLine(WhiteShade, Offset(x(if (l) 0.47f else 0.53f), y(0.45f)), Offset(x(if (l) 0.465f else 0.535f), y(0.94f)), strokeWidth = W * 0.012f)
+            else drawLine(c(t.stripeArgb), Offset(x(if (l) 0.325f else 0.675f), y(0.45f)), Offset(x(if (l) 0.338f else 0.662f), y(0.945f)), strokeWidth = W * 0.022f)
+        }
+        // Shined shoes
+        for (l in listOf(true, false)) {
+            val cx = if (l) 0.395f else 0.605f
+            drawOval(ShoeBlack, Offset(x(cx - 0.1f), y(0.94f)), Size(W * 0.2f, H * 0.045f))
+            drawOval(Color.White.copy(alpha = 0.35f), Offset(x(cx - 0.05f), y(0.948f)), Size(W * 0.06f, H * 0.01f))
+        }
+    }
+
+    val regalia = u.regalia(look.rank)
+
+    // ---- Sabre (parade officers), hung at the left hip behind the arm ----
+    if (!field && regalia.sabre) {
+        drawLine(Color(0xFF2B2B2E), Offset(x(0.33f), y(0.44f)), Offset(x(0.19f), y(0.74f)), strokeWidth = W * 0.035f, cap = StrokeCap.Round)
+        drawLine(Color(0xFFBFC4CA), Offset(x(0.205f), y(0.71f)), Offset(x(0.19f), y(0.74f)), strokeWidth = W * 0.035f, cap = StrokeCap.Round)
+        drawLine(Brass, Offset(x(0.30f), y(0.425f)), Offset(x(0.37f), y(0.445f)), strokeWidth = W * 0.02f, cap = StrokeCap.Round)
+        drawCircle(Brass, radius = W * 0.022f, center = Offset(x(0.35f), y(0.415f)))
+    }
+
+    // ---- Coat or blouse ----
+    val coat = c(u.coat.argb)
+    val coatShade = c(u.coat.shadeArgb)
+    val trim = c(u.trim.argb)
+    if (field) {
+        for (l in listOf(true, false)) drawCamo(sleeve(l), u.fieldPattern, cadet.faceSeed + if (l) 3 else 5, W)
+        drawCamo(torso, u.fieldPattern, cadet.faceSeed + 7, W)
+    } else {
+        for (l in listOf(true, false)) drawPath(sleeve(l), if (l) coat else coatShade)
+        drawPath(torso, coat)
+        // Right-hand shading for depth
+        clipPath(torso) { drawRect(coatShade.copy(alpha = 0.45f), Offset(x(0.62f), y(0.18f)), Size(W * 0.2f, H * 0.3f)) }
+    }
+
+    // Hands
+    for (l in listOf(true, false)) {
+        val hx = if (l) 0.225f else 0.775f
+        if (!field) drawRect(trim, Offset(x(hx - 0.055f), y(0.455f)), Size(W * 0.11f, H * 0.016f))
+        drawOval(skin, Offset(x(hx - 0.045f), y(0.47f)), Size(W * 0.09f, H * 0.045f))
+        drawOval(skinShadow.copy(alpha = 0.4f), Offset(x(hx - 0.045f), y(0.495f)), Size(W * 0.09f, H * 0.02f))
+    }
+
+    // Neck: visible between the chin and the collar, as in Aegis Ops
+    drawRect(skinShadow, Offset(x(0.445f), y(0.16f)), Size(W * 0.11f, H * 0.04f))
+
+    if (field) drawFieldDetails(box, look) else drawParadeDetails(box, cadet, look, trim)
+
+    // ---- Head and headgear ----
+    // Head proportions follow Aegis Ops: shoulders about 2.5 head-widths across
+    val headW = W * 0.228f
+    val headH = headW * 1.19f
+    val headBox = Rect(Offset(box.center.x - headW / 2, y(HEAD_TOP)), Size(headW, headH))
+    val covered = look.headgear
+    with(CadetFace) { drawHead(headBox, cadet, skin, skinShadow, covered) }
+    if (covered) {
+        if (field) drawFieldCover(headBox, u.fieldCover, u.fieldPattern, cadet.faceSeed, W)
+        else drawParadeHeadgear(headBox, u, look, W)
+    }
+}
+
+private fun DrawScope.drawParadeDetails(box: Rect, cadet: Cadet, look: CadetLook, trim: Color) {
+    val W = box.width; val H = box.height
+    fun x(f: Float) = box.left + W * f
+    fun y(f: Float) = box.top + H * f
+    val u = look.uniform
+    val regalia = u.regalia(look.rank)
+    val button = Color(u.buttons.argb)
+
+    // Standing collar in the trim color, with brass crest pins
+    val collar = Path().apply {
+        moveTo(x(0.40f), y(0.212f)); lineTo(x(0.43f), y(0.186f)); lineTo(x(0.57f), y(0.186f)); lineTo(x(0.60f), y(0.212f)); close()
+    }
+    drawPath(collar, trim)
+    for (s in listOf(-1f, 1f)) drawCircle(Brass, radius = W * 0.011f, center = Offset(x(0.5f + s * 0.05f), y(0.199f)))
+
+    // Buttons, joined by braid on the three-row coatee
+    val levels = 7
+    fun rowX(side: Int, i: Int): Float {
+        if (side == 0) return 0.5f
+        val top = 0.11f; val bottom = 0.06f
+        return 0.5f + side * (top + (bottom - top) * i / (levels - 1f))
+    }
+    fun rowY(i: Int) = 0.225f + i * 0.033f
+    if (u.buttonRows == ButtonRows.TRIPLE) {
+        for (i in 0 until levels) drawLine(trim, Offset(x(rowX(-1, i)), y(rowY(i))), Offset(x(rowX(1, i)), y(rowY(i))), strokeWidth = W * 0.012f)
+        for (side in listOf(-1, 0, 1)) for (i in 0 until levels) drawButton(Offset(x(rowX(side, i)), y(rowY(i))), W * 0.016f, button, u.buttons == com.example.domain.model.ButtonStyle.AEGIS_CREST)
+    } else {
+        drawLine(trim, Offset(x(0.5f), y(0.2f)), Offset(x(0.5f), y(0.455f)), strokeWidth = W * 0.01f)
+        for (i in 0 until 6) drawButton(Offset(x(0.5f), y(0.23f + i * 0.04f)), W * 0.017f, button, u.buttons == com.example.domain.model.ButtonStyle.AEGIS_CREST)
+    }
+
+    // Rank chevrons on both upper sleeves
+    val insignia = Color(regalia.insignia.argb)
+    for (left in listOf(true, false)) {
+        val cx = if (left) 0.205f else 0.795f
+        val tilt = if (left) 0.012f else -0.012f
+        repeat(look.rank.chevrons) { i ->
+            val cy = 0.265f + i * 0.016f
+            val p = Path().apply {
+                moveTo(x(cx - 0.045f + tilt), y(cy)); lineTo(x(cx + tilt), y(cy + 0.016f)); lineTo(x(cx + 0.045f + tilt), y(cy))
+            }
+            drawPath(p, insignia, style = Stroke(W * 0.014f))
+        }
+        val below = 0.265f + look.rank.chevrons * 0.016f + 0.006f
+        when (look.rank) {
+            CadetRank.LIEUTENANT -> drawLine(insignia, Offset(x(cx - 0.04f + tilt), y(below + 0.008f)), Offset(x(cx + 0.04f + tilt), y(below + 0.008f)), strokeWidth = W * 0.014f)
+            CadetRank.FIRST_CAPTAIN -> drawStar(Offset(x(cx + tilt), y(0.252f)), W * 0.022f, insignia)
+            else -> Unit
+        }
+    }
+    // Service hashmarks on the left cuff: one per year completed
+    repeat(cadet.classYear.stripes) { i ->
+        val yy = 0.43f - i * 0.014f
+        drawLine(trim, Offset(x(0.19f), y(yy + 0.008f)), Offset(x(0.26f), y(yy - 0.004f)), strokeWidth = W * 0.012f)
+    }
+
+    // Belts
+    val beltColor = if (u.belts == Belts.BLACK_LEATHER) ShoeBlack else White
+    if (u.belts == Belts.CROSS_BELTS) {
+        val strap = W * 0.04f
+        drawLine(White, Offset(x(0.27f), y(0.215f)), Offset(x(0.66f), y(0.425f)), strokeWidth = strap)
+        drawLine(White, Offset(x(0.73f), y(0.215f)), Offset(x(0.34f), y(0.425f)), strokeWidth = strap)
+        drawCircle(Brass, radius = W * 0.04f, center = Offset(x(0.5f), y(0.318f)))
+        drawCircle(BrassDark, radius = W * 0.04f, center = Offset(x(0.5f), y(0.318f)), style = Stroke(W * 0.006f))
+        drawStar(Offset(x(0.5f), y(0.318f)), W * 0.022f, BrassDark)
+    }
+    drawRect(beltColor, Offset(x(0.315f), y(0.415f)), Size(W * 0.37f, H * 0.022f))
+    drawRect(Brass, Offset(x(0.465f), y(0.413f)), Size(W * 0.07f, H * 0.026f))
+
+    // Officer's sash: around the waist, knotted at the left hip with tassels
+    regalia.sash.argb?.let { argb ->
+        val sash = Color(argb)
+        val dark = lerp(sash, Color.Black, 0.25f)
+        drawRect(sash, Offset(x(0.315f), y(0.408f)), Size(W * 0.37f, H * 0.03f))
+        for (i in 0..3) drawLine(dark, Offset(x(0.315f), y(0.412f + i * 0.007f)), Offset(x(0.685f), y(0.412f + i * 0.007f)), strokeWidth = W * 0.004f)
+        drawRect(Brass, Offset(x(0.465f), y(0.411f)), Size(W * 0.07f, H * 0.024f))
+        drawCircle(sash, radius = W * 0.03f, center = Offset(x(0.36f), y(0.44f)))
+        for (i in 0..1) drawLine(sash, Offset(x(0.35f + i * 0.025f), y(0.445f)), Offset(x(0.345f + i * 0.03f), y(0.53f)), strokeWidth = W * 0.022f, cap = StrokeCap.Round)
+    }
+}
+
+private fun DrawScope.drawFieldDetails(box: Rect, look: CadetLook) {
+    val W = box.width; val H = box.height
+    fun x(f: Float) = box.left + W * f
+    fun y(f: Float) = box.top + H * f
+    val shade = Color.Black.copy(alpha = 0.22f)
+    // Fold-down collar
+    val collarL = Path().apply { moveTo(x(0.40f), y(0.19f)); lineTo(x(0.5f), y(0.24f)); lineTo(x(0.43f), y(0.245f)); lineTo(x(0.36f), y(0.205f)); close() }
+    val collarR = Path().apply { moveTo(x(0.60f), y(0.19f)); lineTo(x(0.5f), y(0.24f)); lineTo(x(0.57f), y(0.245f)); lineTo(x(0.64f), y(0.205f)); close() }
+    drawPath(collarL, shade); drawPath(collarR, shade)
+    // Zip line, chest pockets and name tape
+    drawLine(shade, Offset(x(0.5f), y(0.24f)), Offset(x(0.5f), y(0.46f)), strokeWidth = W * 0.008f)
+    for (s in listOf(-1f, 1f)) {
+        drawRect(shade, Offset(x(0.5f + s * 0.12f - 0.065f), y(0.27f)), Size(W * 0.13f, H * 0.055f), style = Stroke(W * 0.006f))
+        drawLine(shade, Offset(x(0.5f + s * 0.12f - 0.065f), y(0.283f)), Offset(x(0.5f + s * 0.12f + 0.065f), y(0.283f)), strokeWidth = W * 0.006f)
+    }
+    drawRect(Color(0xFF2F332E), Offset(x(0.565f), y(0.255f)), Size(W * 0.11f, H * 0.011f))
+    // Rank tab on the chest: small black chevrons
+    val cy0 = 0.338f
+    drawRect(Color.Black.copy(alpha = 0.15f), Offset(x(0.47f), y(cy0 - 0.008f)), Size(W * 0.06f, H * 0.04f))
+    repeat(look.rank.chevrons.coerceAtMost(4)) { i ->
+        val cy = cy0 + i * 0.008f
+        val p = Path().apply { moveTo(x(0.478f), y(cy)); lineTo(x(0.5f), y(cy + 0.007f)); lineTo(x(0.522f), y(cy)) }
+        drawPath(p, Color(0xFF1B1B1D), style = Stroke(W * 0.007f))
+    }
+    if (look.rank.chevrons == 0) drawCircle(Color(0xFF1B1B1D), radius = W * 0.008f, center = Offset(x(0.5f), y(cy0 + 0.012f)))
+    // Rigger's belt
+    drawRect(Color(0xFF1E201D), Offset(x(0.315f), y(0.42f)), Size(W * 0.37f, H * 0.018f))
+    drawRect(Color(0xFF55585A), Offset(x(0.48f), y(0.419f)), Size(W * 0.04f, H * 0.02f))
+}
+
+private fun DrawScope.drawParadeHeadgear(head: Rect, u: UniformConfig, look: CadetLook, figureW: Float) {
+    val hw = head.width; val hh = head.height; val cx = head.center.x
+    val black = Color(0xFF17171A)
+    val brow = head.top + hh * 0.30f
+    val plume = u.regalia(look.rank).plume.argb?.let { Color(it) }
+    fun visor(color: Color) = drawArc(color, 0f, 180f, true, Offset(cx - hw * 0.46f, brow - hh * 0.06f), Size(hw * 0.92f, hh * 0.16f))
+    when (u.headgear) {
+        Headgear.SHAKO -> {
+            val top = brow - hh * 0.62f
+            val body = Path().apply {
+                moveTo(cx - hw * 0.47f, brow); lineTo(cx - hw * 0.53f, top); lineTo(cx + hw * 0.53f, top); lineTo(cx + hw * 0.47f, brow); close()
+            }
+            drawPath(body, black)
+            drawRect(Color(u.trim.argb).takeIf { u.trim != com.example.domain.model.TrimColor.BLACK } ?: Brass, Offset(cx - hw * 0.53f, top), Size(hw * 1.06f, hh * 0.05f))
+            drawRect(Color.White.copy(alpha = 0.08f), Offset(cx - hw * 0.36f, top + hh * 0.06f), Size(hw * 0.12f, hh * 0.5f))
+            // Brass Aegis plate: shield with a star
+            drawShield(Offset(cx, brow - hh * 0.3f), hw * 0.26f, Brass)
+            drawStar(Offset(cx, brow - hh * 0.32f), hw * 0.07f, BrassDark)
+            // Chin scale strap and visor
+            drawLine(Brass, Offset(cx - hw * 0.47f, brow - hh * 0.02f), Offset(cx + hw * 0.47f, brow - hh * 0.02f), strokeWidth = hh * 0.03f)
+            visor(black)
+            plume?.let { col ->
+                val p = Path().apply {
+                    moveTo(cx, top + hh * 0.02f)
+                    cubicTo(cx - hw * 0.16f, top - hh * 0.18f, cx - hw * 0.08f, top - hh * 0.42f, cx, top - hh * 0.5f)
+                    cubicTo(cx + hw * 0.08f, top - hh * 0.42f, cx + hw * 0.16f, top - hh * 0.18f, cx, top + hh * 0.02f)
+                    close()
+                }
+                drawPath(p, col)
+                drawLine(Color.Black.copy(alpha = 0.18f), Offset(cx, top), Offset(cx, top - hh * 0.46f), strokeWidth = hw * 0.015f)
+            }
+        }
+        Headgear.KEPI -> {
+            val top = brow - hh * 0.36f
+            val crown = Path().apply {
+                moveTo(cx - hw * 0.47f, brow); lineTo(cx - hw * 0.40f, top); lineTo(cx + hw * 0.52f, top - hh * 0.05f); lineTo(cx + hw * 0.47f, brow); close()
+            }
+            drawPath(crown, Color(u.coat.argb))
+            drawRect(Color(u.trim.argb), Offset(cx - hw * 0.47f, brow - hh * 0.09f), Size(hw * 0.94f, hh * 0.09f))
+            drawStar(Offset(cx, brow - hh * 0.2f), hw * 0.08f, Brass)
+            visor(black)
+            plume?.let { drawCircle(it, radius = hw * 0.09f, center = Offset(cx, top - hh * 0.06f)) }
+        }
+        Headgear.PEAKED_CAP -> {
+            drawOval(Color(u.coat.argb), Offset(cx - hw * 0.62f, brow - hh * 0.34f), Size(hw * 1.24f, hh * 0.22f))
+            drawRect(Color(u.trim.argb), Offset(cx - hw * 0.47f, brow - hh * 0.16f), Size(hw * 0.94f, hh * 0.16f))
+            drawShield(Offset(cx, brow - hh * 0.2f), hw * 0.16f, Brass)
+            visor(black)
+            drawLine(Brass, Offset(cx - hw * 0.4f, brow + hh * 0.005f), Offset(cx + hw * 0.4f, brow + hh * 0.005f), strokeWidth = hh * 0.02f)
+        }
+    }
+}
+
+private fun DrawScope.drawFieldCover(head: Rect, cover: FieldCover, pattern: FieldPattern, seed: Int, figureW: Float) {
+    val hw = head.width; val hh = head.height; val cx = head.center.x
+    val brow = head.top + hh * 0.30f
+    when (cover) {
+        FieldCover.PATROL_CAP -> {
+            val p = Path().apply {
+                moveTo(cx - hw * 0.48f, brow); lineTo(cx - hw * 0.46f, brow - hh * 0.32f); lineTo(cx + hw * 0.46f, brow - hh * 0.32f); lineTo(cx + hw * 0.48f, brow); close()
+            }
+            drawCamo(p, pattern, seed + 31, figureW)
+            drawArc(Color(pattern.spots[2]), 0f, 180f, true, Offset(cx - hw * 0.42f, brow - hh * 0.05f), Size(hw * 0.84f, hh * 0.14f))
+        }
+        FieldCover.BOONIE -> {
+            val crown = Path().apply {
+                moveTo(cx - hw * 0.47f, brow); quadraticTo(cx - hw * 0.5f, brow - hh * 0.34f, cx, brow - hh * 0.36f)
+                quadraticTo(cx + hw * 0.5f, brow - hh * 0.34f, cx + hw * 0.47f, brow); close()
+            }
+            val brim = Path().apply { addOval(Rect(cx - hw * 0.78f, brow - hh * 0.07f, cx + hw * 0.78f, brow + hh * 0.09f)) }
+            drawCamo(brim, pattern, seed + 41, figureW)
+            drawCamo(crown, pattern, seed + 43, figureW)
+            drawLine(Color.Black.copy(alpha = 0.25f), Offset(cx - hw * 0.47f, brow - hh * 0.06f), Offset(cx + hw * 0.47f, brow - hh * 0.06f), strokeWidth = hh * 0.03f)
+        }
+        FieldCover.HELMET -> {
+            val dome = Path().apply {
+                moveTo(cx - hw * 0.6f, brow + hh * 0.08f)
+                cubicTo(cx - hw * 0.66f, brow - hh * 0.55f, cx + hw * 0.66f, brow - hh * 0.55f, cx + hw * 0.6f, brow + hh * 0.08f)
+                close()
+            }
+            drawCamo(dome, pattern, seed + 51, figureW)
+            drawLine(Color.Black.copy(alpha = 0.3f), Offset(cx - hw * 0.6f, brow + hh * 0.07f), Offset(cx + hw * 0.6f, brow + hh * 0.07f), strokeWidth = hh * 0.025f)
+            for (s in listOf(-1f, 1f)) drawLine(Color(0xFF2A2A28), Offset(cx + s * hw * 0.5f, brow + hh * 0.08f), Offset(cx + s * hw * 0.32f, head.bottom - hh * 0.12f), strokeWidth = hh * 0.025f)
+        }
+    }
+}
+
+/** Fills [path] with a camouflage pattern: square pixels for digital, soft blobs otherwise. */
+private fun DrawScope.drawCamo(path: Path, pattern: FieldPattern, seed: Int, figureW: Float) {
+    val r = CadetFace.Seq(seed * 977 + pattern.ordinal)
+    val b = path.getBounds()
+    clipPath(path) {
+        drawRect(Color(pattern.base), b.topLeft, b.size)
+        val n = ((b.width * b.height) / (figureW * figureW) * 90).toInt().coerceIn(6, 160)
+        repeat(n) {
+            val col = Color(pattern.spots[r.next(pattern.spots.size)])
+            val px = b.left + b.width * r.next(1000) / 1000f
+            val py = b.top + b.height * r.next(1000) / 1000f
+            if (pattern == FieldPattern.AEGIS_DIGITAL) {
+                val s = figureW * (0.025f + r.next(3) * 0.012f)
+                drawRect(col, Offset(px, py), Size(s * (1 + r.next(2)), s))
+            } else {
+                val w = figureW * (0.05f + r.next(5) * 0.015f)
+                drawOval(col, Offset(px, py), Size(w, w * (0.5f + r.next(5) * 0.1f)))
+            }
+        }
+    }
+}
+
+private fun DrawScope.drawButton(center: Offset, r: Float, color: Color, crest: Boolean) {
+    drawCircle(lerp(color, Color.Black, 0.35f), radius = r, center = center)
+    drawCircle(color, radius = r * 0.85f, center = Offset(center.x - r * 0.08f, center.y - r * 0.08f))
+    if (crest) drawCircle(lerp(color, Color.Black, 0.3f), radius = r * 0.35f, center = center)
+    else drawCircle(Color.White.copy(alpha = 0.5f), radius = r * 0.25f, center = Offset(center.x - r * 0.3f, center.y - r * 0.3f))
+}
+
+fun DrawScope.drawStar(center: Offset, r: Float, color: Color) {
+    val p = Path()
+    for (i in 0 until 10) {
+        val rr = if (i % 2 == 0) r else r * 0.42f
+        val a = Math.toRadians(-90.0 + i * 36.0)
+        val px = center.x + rr * cos(a).toFloat(); val py = center.y + rr * sin(a).toFloat()
+        if (i == 0) p.moveTo(px, py) else p.lineTo(px, py)
+    }
+    p.close()
+    drawPath(p, color)
+}
+
+private fun DrawScope.drawShield(center: Offset, w: Float, color: Color) {
+    val h = w * 1.15f
+    val p = Path().apply {
+        moveTo(center.x - w / 2, center.y - h / 2); lineTo(center.x + w / 2, center.y - h / 2)
+        lineTo(center.x + w / 2, center.y)
+        quadraticTo(center.x + w / 2, center.y + h * 0.35f, center.x, center.y + h / 2)
+        quadraticTo(center.x - w / 2, center.y + h * 0.35f, center.x - w / 2, center.y)
+        close()
+    }
+    drawPath(p, color)
+}

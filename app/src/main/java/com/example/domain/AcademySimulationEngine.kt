@@ -29,7 +29,7 @@ object AcademySimulationEngine {
     const val BASE_APPROPRIATION = 5_500
     const val APPROPRIATION_PER_PRESTIGE = 8
     const val FACULTY_PAYROLL = 3_000
-    const val UPKEEP_PER_CADET = 55
+    const val UPKEEP_PER_CADET = 40
     const val COST_PER_HOUR = 28
     const val COMMISSIONING_GRANT = 800
 
@@ -40,8 +40,8 @@ object AcademySimulationEngine {
 
     data class TurnResult(val state: GameState, val report: WeeklyReport)
 
-    data class Ledger(val appropriation: Int, val payroll: Int, val upkeep: Int, val curriculum: Int) {
-        val net: Int get() = appropriation - payroll - upkeep - curriculum
+    data class Ledger(val appropriation: Int, val payroll: Int, val upkeep: Int, val curriculum: Int, val uniforms: Int) {
+        val net: Int get() = appropriation - payroll - upkeep - curriculum - uniforms
     }
 
     fun rigorCost(r: Rigor) = when (r) { Rigor.RELAXED -> 0.85; Rigor.STANDARD -> 1.0; Rigor.DEMANDING -> 1.3 }
@@ -50,13 +50,17 @@ object AcademySimulationEngine {
         appropriation = BASE_APPROPRIATION + state.academy.prestige * APPROPRIATION_PER_PRESTIGE,
         payroll = FACULTY_PAYROLL,
         upkeep = UPKEEP_PER_CADET * state.cadets.size,
-        curriculum = (state.curriculum.totalHours * COST_PER_HOUR * rigorCost(state.curriculum.rigor)).roundToInt()
+        curriculum = (state.curriculum.totalHours * COST_PER_HOUR * rigorCost(state.curriculum.rigor)).roundToInt(),
+        uniforms = UniformRules.weeklyCost(state)
     )
 
     /** Hours of training each attribute receives from the curriculum, before modifiers. */
-    fun attributeHours(c: Curriculum): Map<Attribute, Double> {
+    fun attributeHours(c: Curriculum, fieldKit: Double = 1.0): Map<Attribute, Double> {
         val out = Attribute.entries.associateWith { 0.0 }.toMutableMap()
-        Pillar.entries.forEach { p -> p.trains.forEach { (a, w) -> out[a] = out.getValue(a) + c.hoursFor(p) * w } }
+        Pillar.entries.forEach { p ->
+            val eff = if (p == Pillar.FIELD_DOCTRINE) fieldKit else 1.0
+            p.trains.forEach { (a, w) -> out[a] = out.getValue(a) + c.hoursFor(p) * w * eff }
+        }
         return out
     }
 
@@ -85,7 +89,9 @@ object AcademySimulationEngine {
         val start = input.academy
         var academy = start
         val curriculum = input.curriculum
-        val attrHours = attributeHours(curriculum)
+        val attrHours = attributeHours(curriculum, UniformRules.fieldKitMultiplier(input.uniform))
+        val uniformMorale = UniformRules.moraleEffect(input.uniform)
+        val regalia = UniformRules.regaliaScore(input.uniform)
 
         // 1) Treasury
         val ledger = ledger(input)
@@ -113,7 +119,7 @@ object AcademySimulationEngine {
             val fatigue = c.fatigue + load(curriculum) * 0.9 * fitnessStrain(c.fitness) - 0.25 * c.fatigue - 15.0
             c = c.copy(fatigue = fatigue.coerceIn(0.0, 100.0))
 
-            val target = 62.0 + (academy.honor - 50) * 0.15 + fcMorale + companyLead.getValue(c.company) -
+            val target = 62.0 + (academy.honor - 50) * 0.15 + fcMorale + uniformMorale + companyLead.getValue(c.company) -
                 c.fatigue * 0.35 - (if (c.onProbation) 8.0 else 0.0)
             val morale = c.morale + (target - c.morale) * 0.2 + rng.nextDouble(-2.0, 2.0)
             c = c.copy(morale = morale.coerceIn(0.0, 100.0))
@@ -155,10 +161,10 @@ object AcademySimulationEngine {
         // 5) Milestones
         if (academy.week == AcademyState.MIDTERM_WEEK) {
             title = "Midterm Inspection"
-            val score = avgDiscipline * 0.6 + academy.honor * 0.4
+            val score = avgDiscipline * 0.5 + academy.honor * 0.3 + regalia * 0.2
             val delta = ((score - 55) / 2).roundToInt().coerceIn(-15, 20)
             academy = academy.copy(prestige = (academy.prestige + delta).coerceIn(0, 1000))
-            lines += ReportLine(ReportTone.CEREMONY, "Midterm Inspection scored ${score.roundToInt()}. Prestige ${Dilemmas.signed(delta)}.")
+            lines += ReportLine(ReportTone.CEREMONY, "Midterm Inspection scored ${score.roundToInt()} (discipline ${avgDiscipline.roundToInt()}, honor ${academy.honor.roundToInt()}, regalia $regalia). Prestige ${Dilemmas.signed(delta)}.")
         }
         if (academy.week == AcademyState.WEEKS_PER_SEMESTER) {
             title = "${academy.semester.label} Final Examinations"
@@ -185,7 +191,7 @@ object AcademySimulationEngine {
         if (academy.week == 1) cadets = cadets.map { it.copy(demerits = 0) }
         academy = academy.copy(mentorshipsLeft = AcademyState.MENTORSHIPS_PER_WEEK, rngSeed = rng.nextLong())
 
-        val next = GameState(academy, curriculum, cadets, alumni)
+        val next = GameState(academy, curriculum, cadets, alumni, input.uniform)
         // 7) A dilemma for the coming week (not during the first week of a term)
         if (academy.pendingDilemmaId == null && academy.week > 1) {
             Dilemmas.roll(next, rng)?.let { id ->
@@ -196,7 +202,7 @@ object AcademySimulationEngine {
         }
 
         lines.add(0, ReportLine(if (ledger.net >= 0) ReportTone.NEUTRAL else ReportTone.WARN,
-            "Treasury ${Dilemmas.signed(ledger.net)}: appropriation ${ledger.appropriation}, payroll ${ledger.payroll}, upkeep ${ledger.upkeep}, curriculum ${ledger.curriculum}."))
+            "Treasury ${Dilemmas.signed(ledger.net)}: appropriation ${ledger.appropriation}, payroll ${ledger.payroll}, upkeep ${ledger.upkeep}, curriculum ${ledger.curriculum}, uniforms ${ledger.uniforms}."))
 
         val report = WeeklyReport(
             turn = start.turn,

@@ -36,8 +36,6 @@ enum class Branch(val title: String, val keyAttributes: List<Attribute>) {
     FIELD_COMMAND("Field Command", listOf(Attribute.LEADERSHIP, Attribute.DISCIPLINE))
 }
 
-enum class Gender { MALE, FEMALE }
-
 enum class SkinTone(val argb: Long, val shadowArgb: Long) {
     FAIR(0xFFF3D5C0, 0xFFD9AE94),
     LIGHT(0xFFE8BE9C, 0xFFC99A78),
@@ -51,7 +49,6 @@ data class Cadet(
     val id: String,
     val firstName: String,
     val lastName: String,
-    val gender: Gender,
     val skinTone: SkinTone,
     val faceSeed: Int,
     val hometown: String,
@@ -207,7 +204,8 @@ data class GameState(
     val academy: AcademyState,
     val curriculum: Curriculum,
     val cadets: List<Cadet>,
-    val alumni: List<Alumnus> = emptyList()
+    val alumni: List<Alumnus> = emptyList(),
+    val uniform: UniformConfig = UniformConfig()
 ) {
     val corpsMorale: Double get() = if (cadets.isEmpty()) 0.0 else cadets.sumOf { it.morale } / cadets.size
     val corpsFatigue: Double get() = if (cadets.isEmpty()) 0.0 else cadets.sumOf { it.fatigue } / cadets.size

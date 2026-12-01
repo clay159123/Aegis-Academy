@@ -1,0 +1,50 @@
+package com.example.data.local
+
+import com.example.domain.model.ButtonRows
+import com.example.domain.model.ButtonStyle
+import com.example.domain.model.CadetRank
+import com.example.domain.model.CoatColor
+import com.example.domain.model.FieldCover
+import com.example.domain.model.FieldPattern
+import com.example.domain.model.Headgear
+import com.example.domain.model.InsigniaColor
+import com.example.domain.model.Plume
+import com.example.domain.model.RankRegalia
+import com.example.domain.model.Sash
+import com.example.domain.model.Belts
+import com.example.domain.model.TrimColor
+import com.example.domain.model.Trousers
+import com.example.domain.model.UniformConfig
+
+/** Uniform config as "key=VALUE;..." with per-rank entries "rank.PRIVATE=plume,sash,sabre,insignia". Unknown values fall back to defaults. */
+object UniformCodec {
+    private inline fun <reified E : Enum<E>> e(v: String?, d: E): E = enumValues<E>().firstOrNull { it.name == v } ?: d
+
+    fun encode(u: UniformConfig): String = buildList {
+        add("coat=${u.coat.name}"); add("trim=${u.trim.name}"); add("buttons=${u.buttons.name}"); add("rows=${u.buttonRows.name}")
+        add("trousers=${u.trousers.name}"); add("headgear=${u.headgear.name}"); add("belts=${u.belts.name}")
+        add("field=${u.fieldPattern.name}"); add("cover=${u.fieldCover.name}")
+        CadetRank.entries.forEach { r ->
+            val g = u.regalia(r)
+            add("rank.${r.name}=${g.plume.name},${g.sash.name},${g.sabre},${g.insignia.name}")
+        }
+    }.joinToString(";")
+
+    fun decode(csv: String): UniformConfig {
+        val m = csv.split(";").filter { "=" in it }.associate { it.substringBefore("=") to it.substringAfter("=") }
+        val d = UniformConfig()
+        return UniformConfig(
+            coat = e(m["coat"], d.coat), trim = e(m["trim"], d.trim), buttons = e(m["buttons"], d.buttons),
+            buttonRows = e(m["rows"], d.buttonRows), trousers = e(m["trousers"], d.trousers), headgear = e(m["headgear"], d.headgear),
+            belts = e(m["belts"], d.belts), fieldPattern = e(m["field"], d.fieldPattern), fieldCover = e(m["cover"], d.fieldCover),
+            ranks = CadetRank.entries.associateWith { r ->
+                val def = d.regalia(r)
+                val p = m["rank.${r.name}"]?.split(",") ?: return@associateWith def
+                RankRegalia(
+                    plume = e(p.getOrNull(0), def.plume), sash = e(p.getOrNull(1), def.sash),
+                    sabre = p.getOrNull(2)?.toBooleanStrictOrNull() ?: def.sabre, insignia = e(p.getOrNull(3), def.insignia)
+                )
+            }
+        )
+    }
+}

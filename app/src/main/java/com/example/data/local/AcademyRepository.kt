@@ -10,7 +10,6 @@ import com.example.domain.model.ClassYear
 import com.example.domain.model.Company
 import com.example.domain.model.Curriculum
 import com.example.domain.model.GameState
-import com.example.domain.model.Gender
 import com.example.domain.model.Pillar
 import com.example.domain.model.ReportLine
 import com.example.domain.model.ReportTone
@@ -28,6 +27,7 @@ class AcademyRepository(private val dao: AcademyDao) {
         if (a != null) return GameState(
             academy = a.toModel(),
             curriculum = a.toCurriculum(),
+            uniform = UniformCodec.decode(a.uniformCsv),
             cadets = dao.cadets().map { it.toModel() },
             alumni = dao.alumni().map { it.toModel() }
         )
@@ -71,7 +71,8 @@ class AcademyRepository(private val dao: AcademyDao) {
             billetsCsv = academy.billets.entries.joinToString(";") { "${it.key.name}=${it.value}" },
             rngSeed = academy.rngSeed,
             curriculumCsv = curriculum.hours.entries.joinToString(";") { "${it.key.name}=${it.value}" },
-            rigorName = curriculum.rigor.name
+            rigorName = curriculum.rigor.name,
+            uniformCsv = UniformCodec.encode(uniform)
         )
 
         fun AcademyEntity.toModel() = AcademyState(
@@ -100,13 +101,13 @@ class AcademyRepository(private val dao: AcademyDao) {
             csv.split(";").filter { "=" in it }.map { it.substringBefore("=") to it.substringAfter("=") }
 
         fun Cadet.toEntity() = CadetEntity(
-            id, firstName, lastName, gender.name, skinTone.name, faceSeed, hometown, classYear.name, company.name,
+            id, firstName, lastName, skinTone.name, faceSeed, hometown, classYear.name, company.name,
             leadership, tactics, academics, fitness, discipline, morale, fatigue, potential, demerits, onProbation, lastMentoredTurn
         )
 
         fun CadetEntity.toModel() = Cadet(
             id = id, firstName = firstName, lastName = lastName,
-            gender = enumOr(genderName, Gender.MALE), skinTone = enumOr(skinToneName, SkinTone.MEDIUM),
+            skinTone = enumOr(skinToneName, SkinTone.MEDIUM),
             faceSeed = faceSeed, hometown = hometown,
             classYear = enumOr(classYearName, ClassYear.PLEBE), company = enumOr(companyName, Company.ALPHA),
             leadership = leadership, tactics = tactics, academics = academics, fitness = fitness, discipline = discipline,

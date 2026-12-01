@@ -29,7 +29,8 @@ data class AcademyEntity(
     val rngSeed: Long,
     /** "PILLAR=hours;..." */
     val curriculumCsv: String,
-    val rigorName: String
+    val rigorName: String,
+    val uniformCsv: String
 )
 
 @Entity(tableName = "cadets")
@@ -37,7 +38,6 @@ data class CadetEntity(
     @PrimaryKey val id: String,
     val firstName: String,
     val lastName: String,
-    val genderName: String,
     val skinToneName: String,
     val faceSeed: Int,
     val hometown: String,
@@ -142,7 +142,7 @@ interface AcademyDao {
 
 @Database(
     entities = [AcademyEntity::class, CadetEntity::class, AlumnusEntity::class, ReportEntity::class],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class AcademyDatabase : RoomDatabase() {

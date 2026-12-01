@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Checkroom
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -43,6 +44,7 @@ import com.example.ui.screens.AcademicsScreen
 import com.example.ui.screens.BriefingDialog
 import com.example.ui.screens.CommandScreen
 import com.example.ui.screens.CorpsScreen
+import com.example.ui.screens.UniformStudioScreen
 import com.example.ui.theme.AegisAcademyTheme
 import com.example.ui.viewmodel.AcademyViewModel
 
@@ -59,7 +61,8 @@ class MainActivity : ComponentActivity() {
 private enum class Tab(val title: String, val icon: ImageVector) {
     COMMAND("Command", Icons.Filled.AccountBalance),
     ACADEMICS("Academics", Icons.AutoMirrored.Filled.MenuBook),
-    CORPS("Corps", Icons.Filled.Groups)
+    CORPS("Corps", Icons.Filled.Groups),
+    UNIFORMS("Uniforms", Icons.Filled.Checkroom)
 }
 
 @Composable
@@ -119,6 +122,7 @@ fun AcademyApp(vm: AcademyViewModel) {
             )
             Tab.ACADEMICS -> AcademicsScreen(game, padding, onSetHours = vm::setHours, onSetRigor = vm::setRigor)
             Tab.CORPS -> CorpsScreen(game, padding, onMentor = vm::mentor, onAppoint = vm::appoint, onVacate = vm::vacate)
+            Tab.UNIFORMS -> UniformStudioScreen(game, padding, onChange = vm::setUniform)
         }
     }
 

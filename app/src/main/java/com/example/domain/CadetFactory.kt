@@ -3,7 +3,6 @@ package com.example.domain
 import com.example.domain.model.Cadet
 import com.example.domain.model.ClassYear
 import com.example.domain.model.Company
-import com.example.domain.model.Gender
 import com.example.domain.model.SkinTone
 import kotlin.random.Random
 
@@ -12,12 +11,9 @@ object CadetFactory {
     private val maleFirst = listOf(
         "James", "Marcus", "Ethan", "Daniel", "Elijah", "Owen", "Caleb", "Mateo", "Jonah", "Isaiah",
         "Samuel", "Wyatt", "Andre", "Kenji", "Diego", "Theo", "Rafael", "Malik", "Connor", "Nathan",
-        "Gabriel", "Tobias", "Arjun", "Silas", "Reid", "Julian", "Dominic", "Hector", "Quinn", "Victor"
-    )
-    private val femaleFirst = listOf(
-        "Avery", "Olivia", "Maya", "Hannah", "Grace", "Sofia", "Elena", "Naomi", "Claire", "Riley",
-        "Imani", "Lucia", "Harper", "Mei", "Jasmine", "Leah", "Camila", "Nora", "Priya", "Reagan",
-        "Tessa", "Adaeze", "Morgan", "Valeria", "Sloane", "Keira", "Amara", "Delaney", "Rosa", "Ingrid"
+        "Gabriel", "Tobias", "Arjun", "Silas", "Reid", "Julian", "Dominic", "Hector", "Quinn", "Victor",
+        "Benjamin", "Lucas", "Isaac", "Jaden", "Kwame", "Liam", "Mason", "Nikolai", "Omar", "Patrick",
+        "Ravi", "Sebastian", "Thomas", "Ulysses", "Wesley", "Xavier", "Zachary", "Adrian", "Beckett", "Desmond"
     )
     private val lastNames = listOf(
         "Hale", "Mercer", "Okafor", "Reyes", "Thornton", "Nakamura", "Castillo", "Brennan", "Whitaker", "Adebayo",
@@ -45,8 +41,7 @@ object CadetFactory {
      * around 0 for an average intake.
      */
     fun create(rng: Random, id: String, year: ClassYear, company: Company, quality: Double = 0.0): Cadet {
-        val gender = if (rng.nextInt(100) < 38) Gender.FEMALE else Gender.MALE
-        val first = (if (gender == Gender.FEMALE) femaleFirst else maleFirst).let { it[rng.nextInt(it.size)] }
+        val first = maleFirst[rng.nextInt(maleFirst.size)]
         val base = baseFor(year) + quality
         fun roll() = (base + rng.nextDouble(-9.0, 12.0)).coerceIn(5.0, 95.0)
         // One standout strength makes rosters read as individuals.
@@ -57,7 +52,6 @@ object CadetFactory {
             id = id,
             firstName = first,
             lastName = lastNames[rng.nextInt(lastNames.size)],
-            gender = gender,
             skinTone = SkinTone.entries[rng.nextInt(SkinTone.entries.size)],
             faceSeed = rng.nextInt(1_000_000),
             hometown = hometowns[rng.nextInt(hometowns.size)],

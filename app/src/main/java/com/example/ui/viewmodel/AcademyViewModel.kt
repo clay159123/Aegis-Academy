@@ -88,6 +88,7 @@ class AcademyViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setHours(p: Pillar, hours: Int) = mutate { AcademyActions.setHours(it, p, hours) }
     fun setRigor(r: Rigor) = mutate { AcademyActions.setRigor(it, r) }
+    fun setUniform(u: com.example.domain.model.UniformConfig) = mutate { AcademyActions.setUniform(it, u) }
     fun mentor(cadetId: String, a: Attribute) { _ui.value.game?.let { apply(AcademyActions.mentor(it, cadetId, a)) } }
     fun appoint(b: Billet, cadetId: String) { _ui.value.game?.let { apply(AcademyActions.appoint(it, b, cadetId)) } }
     fun vacate(b: Billet) = mutate { AcademyActions.vacate(it, b) }
