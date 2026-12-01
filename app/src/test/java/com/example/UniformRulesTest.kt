@@ -40,7 +40,7 @@ class UniformRulesTest {
 
     @Test fun `dressing plebes like officers breaks the chain of command`() {
         val u = UniformConfig()
-        val flat = u.copy(ranks = u.ranks + (CadetRank.PRIVATE to RankRegalia(Plume.CRIMSON, Sash.CRIMSON, sabre = true)))
+        val flat = u.copy(ranks = u.ranks + (CadetRank.PRIVATE.group to RankRegalia(Plume.CRIMSON, Sash.CRIMSON, sabre = true)))
         assertTrue(UniformRules.hierarchy(flat) < UniformRules.hierarchy(u))
     }
 
@@ -60,7 +60,7 @@ class UniformRulesTest {
 
     @Test fun `uniform survives a save round trip`() {
         val u = UniformConfig(coat = CoatColor.MIDNIGHT, headgear = Headgear.KEPI).let {
-            it.copy(ranks = it.ranks + (CadetRank.SERGEANT to RankRegalia(Plume.BRASS, Sash.BRASS, sabre = true)))
+            it.copy(ranks = it.ranks + (CadetRank.SERGEANT.group to RankRegalia(Plume.BRASS, Sash.BRASS, sabre = true)))
         }
         assertEquals(u, UniformCodec.decode(UniformCodec.encode(u)))
         assertEquals(UniformConfig(), UniformCodec.decode(""))

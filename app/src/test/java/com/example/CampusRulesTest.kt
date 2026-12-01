@@ -111,7 +111,7 @@ class CampusRulesTest {
         assertEquals(1.0, com.example.domain.UniformRules.fieldKitMultiplier(s.uniform), 1e-9)
         assertTrue(AcademyActions.setUniform(s, s.uniform.copy(headgear = com.example.domain.model.Headgear.SHAKO)) is Outcome.Refused)
         assertTrue(AcademyActions.setUniform(s, s.uniform.copy(fieldPattern = com.example.domain.model.FieldPattern.AEGIS_DIGITAL)) is Outcome.Refused)
-        val withSabres = s.uniform.copy(ranks = s.uniform.ranks + (com.example.domain.model.CadetRank.CAPTAIN to s.uniform.regalia(com.example.domain.model.CadetRank.CAPTAIN).copy(sabre = true)))
+        val withSabres = s.uniform.copy(ranks = s.uniform.ranks + (com.example.domain.model.CadetRank.CAPTAIN.group to s.uniform.regalia(com.example.domain.model.CadetRank.CAPTAIN).copy(sabre = true)))
         assertTrue(AcademyActions.setUniform(s, withSabres) is Outcome.Refused)
         val qm2 = s.copy(academy = s.academy.copy(campus = mapOf(Building.QUARTERMASTER to 2)))
         assertTrue(AcademyActions.setUniform(qm2, withSabres) is Outcome.Ok)

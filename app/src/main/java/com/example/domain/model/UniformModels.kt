@@ -28,6 +28,15 @@ enum class CadetRank(val title: String, val short: String, val isOfficer: Boolea
 
     val chevrons: Int get() = insignia.chevrons
 
+    /** The uniform group this rank dresses with. */
+    val group: RankGroup get() = when (this) {
+        PRIVATE -> RankGroup.PLEBE
+        CORPORAL, SERGEANT -> RankGroup.NCO
+        STAFF_SERGEANT, FIRST_SERGEANT -> RankGroup.SNCO
+        LIEUTENANT, FIRST_LIEUTENANT, CAPTAIN -> RankGroup.OFFICER
+        COMMAND_SERGEANT_MAJOR, MAJOR, FIRST_CAPTAIN -> RankGroup.CORPS_STAFF
+    }
+
     companion object {
         fun of(year: ClassYear, billet: Billet?): CadetRank = when (billet?.role) {
             BilletRole.CORPS_COMMANDER -> FIRST_CAPTAIN
@@ -45,6 +54,20 @@ enum class CadetRank(val title: String, val short: String, val isOfficer: Boolea
             }
         }
     }
+}
+
+/**
+ * Regalia is set per group, not per rank: every rank in a group wears the same plume, sash, sabre and
+ * chevron color. Order matters: the chain-of-command score checks that regalia never shrinks up the groups.
+ */
+enum class RankGroup(val title: String, val short: String, val isOfficer: Boolean, val who: String) {
+    PLEBE("Plebes", "Plebe", false, "Plebes: cadet privates."),
+    NCO("Cadet NCOs", "NCO", false, "Yearlings and Second Classmen: cadet corporals and sergeants."),
+    SNCO("Senior NCOs", "SNCO", false, "Squad leaders and company first sergeants."),
+    OFFICER("Cadet Officers", "Officer", true, "Firsties, company executive officers and company commanders."),
+    CORPS_STAFF("Corps Staff", "Staff", true, "The Corps Commander, his deputy and the Command Sergeant Major.");
+
+    val ranks: List<CadetRank> get() = CadetRank.entries.filter { it.group == this }
 }
 
 enum class UniformMode(val title: String) { PARADE("Parade"), FIELD("Field") }
@@ -151,9 +174,10 @@ data class UniformConfig(
     val fieldPattern: FieldPattern = FieldPattern.WOODLAND,
     val fieldCover: FieldCover = FieldCover.PATROL_CAP,
     val specialtyMark: SpecialtyMark = SpecialtyMark.BRASS_AND_CORD,
-    val ranks: Map<CadetRank, RankRegalia> = DEFAULT_RANKS
+    val ranks: Map<RankGroup, RankRegalia> = DEFAULT_RANKS
 ) {
-    fun regalia(r: CadetRank): RankRegalia = ranks[r] ?: RankRegalia()
+    fun regalia(r: CadetRank): RankRegalia = regalia(r.group)
+    fun regalia(g: RankGroup): RankRegalia = ranks[g] ?: RankRegalia()
 
     /** The academy-wide parade and field options, for costing and scoring. */
     val academyOptions: List<UniformOption> get() = listOf(coat, trim, buttons, trousers, headgear, belts, fieldPattern, fieldCover)
@@ -161,17 +185,11 @@ data class UniformConfig(
     companion object {
         /** The West Point tradition with an Aegis touch: crimson sashes for cadet officers (sabres come with the Quartermaster). */
         val DEFAULT_RANKS = mapOf(
-            CadetRank.PRIVATE to RankRegalia(),
-            CadetRank.CORPORAL to RankRegalia(),
-            CadetRank.SERGEANT to RankRegalia(plume = Plume.BLACK),
-            CadetRank.STAFF_SERGEANT to RankRegalia(plume = Plume.BLACK),
-            CadetRank.FIRST_SERGEANT to RankRegalia(plume = Plume.BLACK, insignia = InsigniaColor.BRASS),
-            CadetRank.COMMAND_SERGEANT_MAJOR to RankRegalia(plume = Plume.BLACK, insignia = InsigniaColor.BRASS),
-            CadetRank.LIEUTENANT to RankRegalia(plume = Plume.BLACK, sash = Sash.CRIMSON, insignia = InsigniaColor.BRASS),
-            CadetRank.FIRST_LIEUTENANT to RankRegalia(plume = Plume.BLACK, sash = Sash.CRIMSON, insignia = InsigniaColor.BRASS),
-            CadetRank.CAPTAIN to RankRegalia(plume = Plume.WHITE, sash = Sash.CRIMSON, insignia = InsigniaColor.BRASS),
-            CadetRank.MAJOR to RankRegalia(plume = Plume.WHITE, sash = Sash.CRIMSON, insignia = InsigniaColor.BRASS),
-            CadetRank.FIRST_CAPTAIN to RankRegalia(plume = Plume.CRIMSON, sash = Sash.CRIMSON, insignia = InsigniaColor.BRASS)
+            RankGroup.PLEBE to RankRegalia(),
+            RankGroup.NCO to RankRegalia(plume = Plume.BLACK),
+            RankGroup.SNCO to RankRegalia(plume = Plume.BLACK, insignia = InsigniaColor.BRASS),
+            RankGroup.OFFICER to RankRegalia(plume = Plume.BLACK, sash = Sash.CRIMSON, insignia = InsigniaColor.BRASS),
+            RankGroup.CORPS_STAFF to RankRegalia(plume = Plume.CRIMSON, sash = Sash.CRIMSON, insignia = InsigniaColor.BRASS)
         )
     }
 }

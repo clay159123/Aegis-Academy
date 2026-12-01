@@ -21,6 +21,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.Icons
+import androidx.compose.material3.Icon
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -178,36 +185,15 @@ fun CorpsScreen(
             }
         }
         item {
-            SectionLabel("Class")
+            // One compact row of drop-down filters instead of a wall of chips
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(selected = filter == null, onClick = { filter = null }, label = { Text("All") })
-                ClassYear.entries.forEach { y ->
-                    FilterChip(selected = filter == y, onClick = { filter = if (filter == y) null else y }, label = { Text("${y.title} ${game.cadets.count { it.classYear == y }}") })
-                }
-            }
-            SectionLabel("Company")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(selected = companyFilter == null, onClick = { companyFilter = null }, label = { Text("All") })
-                com.example.domain.model.Company.entries.forEach { co ->
-                    FilterChip(selected = companyFilter == co, onClick = { companyFilter = if (companyFilter == co) null else co }, label = { Text(co.title) })
-                }
-            }
-            SectionLabel("Specialty")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(selected = specialtyFilter == null, onClick = { specialtyFilter = null }, label = { Text("All") })
-                com.example.domain.model.Specialty.entries.forEach { sp ->
-                    FilterChip(selected = specialtyFilter == sp, onClick = { specialtyFilter = if (specialtyFilter == sp) null else sp }, label = { Text(sp.short) })
-                }
-            }
-            SectionLabel("Show")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Quick.entries.forEach { q ->
-                    FilterChip(selected = quick == q, onClick = { quick = if (quick == q) null else q }, label = { Text(q.title) })
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Sort:", style = MaterialTheme.typography.labelMedium)
-                SortBy.entries.forEach { s -> TextButton(onClick = { sort = s }) { Text(s.title, fontWeight = if (sort == s) FontWeight.Bold else FontWeight.Normal) } }
+                FilterMenu("Class", filter, ClassYear.entries, { "${it.title} (${game.cadets.count { c -> c.classYear == it }})" }) { filter = it }
+                FilterMenu("Company", companyFilter, com.example.domain.model.Company.entries, { "${it.title} · ${it.nickname}" }) { companyFilter = it }
+                FilterMenu("Specialty", specialtyFilter, com.example.domain.model.Specialty.entries, { it.title }) { specialtyFilter = it }
+                FilterMenu("Show", quick, Quick.entries, { it.title }) { quick = it }
+                FilterMenu("Sort", sort, SortBy.entries, { it.title }, allowNone = false) { if (it != null) sort = it }
+                if (filter != null || companyFilter != null || specialtyFilter != null || quick != null)
+                    AssistChip(onClick = { filter = null; companyFilter = null; specialtyFilter = null; quick = null }, label = { Text("Clear") })
             }
         }
         item {
@@ -558,6 +544,27 @@ private fun WaveringDesk(game: GameState, onTalk: (String) -> Unit, onLighten: (
                 "Leave or an excused week keeps him, but he misses training (all attributes −${com.example.domain.AttritionRules.LIGHTEN_TRAINING_COST}).",
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+    }
+}
+
+
+/** A filter chip that opens a short menu. Shows the choice when one is set. */
+@Composable
+private fun <T> FilterMenu(label: String, value: T?, options: List<T>, title: (T) -> String, allowNone: Boolean = true, onPick: (T?) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        FilterChip(
+            selected = value != null && allowNone,
+            onClick = { open = true },
+            label = { Text(if (value == null) label else if (allowNone) title(value).substringBefore(" (").substringBefore(" ·") else "$label: ${title(value)}") },
+            trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) }
+        )
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            if (allowNone) DropdownMenuItem(text = { Text("All") }, onClick = { onPick(null); open = false })
+            options.forEach { o ->
+                DropdownMenuItem(text = { Text(title(o), fontWeight = if (o == value) FontWeight.Bold else FontWeight.Normal) }, onClick = { onPick(o); open = false })
+            }
         }
     }
 }

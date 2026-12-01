@@ -7,6 +7,7 @@ import com.example.domain.model.GameState
 import com.example.domain.model.InsigniaColor
 import com.example.domain.model.Plume
 import com.example.domain.model.RankRegalia
+import com.example.domain.model.RankGroup
 import com.example.domain.model.Sash
 import com.example.domain.model.UniformConfig
 import com.example.domain.model.UniformOption
@@ -64,23 +65,34 @@ object UniformRules {
         (if (r.plume != Plume.NONE) 1 else 0) + (if (r.sash != Sash.NONE) 2 else 0) + (if (r.sabre) 1 else 0) +
             (if (r.insignia != InsigniaColor.BLACK) 1 else 0)
 
+    /** Smartness points the academy-wide parade pieces add up to before they start to count, and the span to full marks. */
+    const val SMART_FLOOR = 48
+    const val SMART_SPAN = 31
+
     /** Smartness of the parade uniform's academy-wide pieces, 0..70. */
     fun paradeSmartness(u: UniformConfig): Double {
         val sum = listOf(u.coat, u.trim, u.buttons, u.trousers, u.headgear, u.belts).sumOf { it.smart }
-        return ((sum - 48) / 31.0 * 70.0).coerceIn(0.0, 70.0)
+        return ((sum - SMART_FLOOR) / SMART_SPAN.toDouble() * 70.0).coerceIn(0.0, 70.0)
+    }
+
+    /** The three parts of the chain-of-command score, 10 points each. */
+    data class Hierarchy(val stepsUp: Double, val officersMarked: Double, val officersApart: Double) {
+        val total: Double get() = stepsUp + officersMarked + officersApart
     }
 
     /**
-     * How well the regalia shows the chain of command, 0..30: distinction never drops as rank rises,
-     * cadet officers are clearly marked, and they stand apart from the cadet NCOs.
+     * How well the regalia shows the chain of command, 0..30: distinction never drops from one group to
+     * the next, cadet officers are clearly marked, and they stand apart from the NCOs.
      */
-    fun hierarchy(u: UniformConfig): Double {
-        val d = CadetRank.entries.map { distinction(u.regalia(it)) }
+    fun hierarchyParts(u: UniformConfig): Hierarchy {
+        val d = RankGroup.entries.map { distinction(u.regalia(it)) }
         val monotonic = d.zipWithNext().all { (a, b) -> b >= a }
-        val officers = CadetRank.entries.filter { it.isOfficer }.map { distinction(u.regalia(it)) }.average()
-        val ncos = CadetRank.entries.filter { !it.isOfficer }.map { distinction(u.regalia(it)) }.average()
-        return (if (monotonic) 10.0 else 0.0) + (officers * 2.5).coerceAtMost(10.0) + ((officers - ncos) / 3.0 * 10.0).coerceIn(0.0, 10.0)
+        val officers = RankGroup.entries.filter { it.isOfficer }.map { distinction(u.regalia(it)) }.average()
+        val ncos = RankGroup.entries.filter { !it.isOfficer }.map { distinction(u.regalia(it)) }.average()
+        return Hierarchy(if (monotonic) 10.0 else 0.0, (officers * 2.5).coerceAtMost(10.0), ((officers - ncos) / 3.0 * 10.0).coerceIn(0.0, 10.0))
     }
+
+    fun hierarchy(u: UniformConfig): Double = hierarchyParts(u).total
 
     fun regaliaScore(u: UniformConfig): Int = (paradeSmartness(u) + hierarchy(u)).roundToInt().coerceIn(0, 100)
 
