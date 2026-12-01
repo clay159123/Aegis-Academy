@@ -80,15 +80,21 @@ enum class Belts(override val title: String, override val cost: Int, override va
 }
 
 enum class FieldPattern(override val title: String, val base: Long, val spots: List<Long>, override val cost: Int, override val smart: Int) : UniformOption {
-    AEGIS_DIGITAL("Aegis Gray Digital", 0xFF6F7670, listOf(0xFF4F5650, 0xFF8C928A, 0xFF3C423D), 3, 12),
+    AEGIS_DIGITAL("Aegis Gray Digital", 0xFF6F7670, listOf(0xFF4F5650, 0xFF8C928A, 0xFF3C423D), 3, 13),
     WOODLAND("Woodland", 0xFF5D6B45, listOf(0xFF3B4A2C, 0xFF7A6A44, 0xFF23291B), 2, 10),
-    ARID("Arid", 0xFFB49E78, listOf(0xFF8E7A55, 0xFFCDBB95, 0xFF6E5E42), 2, 10)
+    ARID("Arid", 0xFFB49E78, listOf(0xFF8E7A55, 0xFFCDBB95, 0xFF6E5E42), 2, 11)
 }
 
 enum class FieldCover(override val title: String, override val cost: Int, override val smart: Int) : UniformOption {
     PATROL_CAP("Patrol Cap", 1, 10),
-    BOONIE("Boonie Hat", 1, 8),
+    BOONIE("Boonie Hat", 1, 10),
     HELMET("Combat Helmet", 3, 12)
+}
+
+/** How a cadet's specialty shows on the parade uniform. Undeclared cadets wear plain brass. */
+enum class SpecialtyMark(override val title: String, override val cost: Int, override val smart: Int) : UniformOption {
+    BRASS_AND_CORD("Branch Collar Brass & Shoulder Cord", 0, 0),
+    COLORED_COLLAR("Collar in Branch Color", 0, 0)
 }
 
 /** Plume worn atop the parade headgear. */
@@ -125,10 +131,11 @@ data class UniformConfig(
     val trim: TrimColor = TrimColor.BLACK,
     val buttons: ButtonStyle = ButtonStyle.BRASS_BALL,
     val trousers: Trousers = Trousers.GRAY_BLACK_STRIPE,
-    val headgear: Headgear = Headgear.SHAKO,
+    val headgear: Headgear = Headgear.KEPI,
     val belts: Belts = Belts.WAIST_BELT,
-    val fieldPattern: FieldPattern = FieldPattern.AEGIS_DIGITAL,
+    val fieldPattern: FieldPattern = FieldPattern.WOODLAND,
     val fieldCover: FieldCover = FieldCover.PATROL_CAP,
+    val specialtyMark: SpecialtyMark = SpecialtyMark.BRASS_AND_CORD,
     val ranks: Map<CadetRank, RankRegalia> = DEFAULT_RANKS
 ) {
     fun regalia(r: CadetRank): RankRegalia = ranks[r] ?: RankRegalia()
@@ -137,14 +144,14 @@ data class UniformConfig(
     val academyOptions: List<UniformOption> get() = listOf(coat, trim, buttons, trousers, headgear, belts, fieldPattern, fieldCover)
 
     companion object {
-        /** The West Point tradition with an Aegis touch: crimson sashes and sabres for cadet officers. */
+        /** The West Point tradition with an Aegis touch: crimson sashes for cadet officers (sabres come with the Quartermaster). */
         val DEFAULT_RANKS = mapOf(
             CadetRank.PRIVATE to RankRegalia(),
             CadetRank.CORPORAL to RankRegalia(),
             CadetRank.SERGEANT to RankRegalia(plume = Plume.BLACK),
-            CadetRank.LIEUTENANT to RankRegalia(plume = Plume.BLACK, sash = Sash.CRIMSON, sabre = true, insignia = InsigniaColor.BRASS),
-            CadetRank.CAPTAIN to RankRegalia(plume = Plume.WHITE, sash = Sash.CRIMSON, sabre = true, insignia = InsigniaColor.BRASS),
-            CadetRank.FIRST_CAPTAIN to RankRegalia(plume = Plume.CRIMSON, sash = Sash.CRIMSON, sabre = true, insignia = InsigniaColor.BRASS)
+            CadetRank.LIEUTENANT to RankRegalia(plume = Plume.BLACK, sash = Sash.CRIMSON, insignia = InsigniaColor.BRASS),
+            CadetRank.CAPTAIN to RankRegalia(plume = Plume.WHITE, sash = Sash.CRIMSON, insignia = InsigniaColor.BRASS),
+            CadetRank.FIRST_CAPTAIN to RankRegalia(plume = Plume.CRIMSON, sash = Sash.CRIMSON, insignia = InsigniaColor.BRASS)
         )
     }
 }

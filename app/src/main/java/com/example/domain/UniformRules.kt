@@ -9,6 +9,14 @@ import com.example.domain.model.Plume
 import com.example.domain.model.RankRegalia
 import com.example.domain.model.Sash
 import com.example.domain.model.UniformConfig
+import com.example.domain.model.UniformOption
+import com.example.domain.model.CoatColor
+import com.example.domain.model.TrimColor
+import com.example.domain.model.ButtonStyle
+import com.example.domain.model.Trousers
+import com.example.domain.model.FieldCover
+import com.example.domain.model.FieldPattern
+import com.example.domain.model.Headgear
 import kotlin.math.roundToInt
 
 /**
@@ -30,7 +38,26 @@ object UniformRules {
 
     fun costPerCadet(u: UniformConfig, rank: CadetRank): Int = u.academyOptions.sumOf { it.cost } + regaliaCost(u.regalia(rank))
 
-    fun weeklyCost(state: GameState): Int = state.cadets.sumOf { costPerCadet(state.uniform, rankOf(state, it)) }
+    fun weeklyCost(state: GameState): Int =
+        (state.cadets.sumOf { costPerCadet(state.uniform, rankOf(state, it)) } * CampusRules.uniformBillFactor(state.academy)).roundToInt()
+
+    /** Quartermaster & Tailor tier needed to issue an option. */
+    fun qmTierFor(o: UniformOption): Int = when (o) {
+        CoatColor.GRANITE, TrimColor.CRIMSON, ButtonStyle.AEGIS_CREST, Trousers.GRAY_CRIMSON_STRIPE,
+        Headgear.PEAKED_CAP, FieldPattern.ARID, FieldCover.BOONIE -> 2
+        CoatColor.MIDNIGHT, TrimColor.BRASS, ButtonStyle.SILVER, Trousers.WHITE,
+        Headgear.SHAKO, FieldPattern.AEGIS_DIGITAL, FieldCover.HELMET -> 3
+        Plume.BRASS, Sash.BRASS -> 4
+        else -> 1
+    }
+
+    /** What in [u] the Quartermaster can't yet issue, if anything (by name and the tier it needs). */
+    fun lockedItem(u: UniformConfig, qmTier: Int): Pair<String, Int>? {
+        (u.academyOptions + u.ranks.values.flatMap { listOf(it.plume, it.sash, it.insignia) })
+            .firstOrNull { qmTierFor(it) > qmTier }?.let { return it.title to qmTierFor(it) }
+        if (qmTier < SABRE_QM_TIER && u.ranks.values.any { it.sabre }) return "Sabres" to SABRE_QM_TIER
+        return null
+    }
 
     /** How much a rank's regalia sets it apart: plume 1, sash 2, sabre 1, colored insignia 1. */
     fun distinction(r: RankRegalia): Int =
@@ -40,7 +67,7 @@ object UniformRules {
     /** Smartness of the parade uniform's academy-wide pieces, 0..70. */
     fun paradeSmartness(u: UniformConfig): Double {
         val sum = listOf(u.coat, u.trim, u.buttons, u.trousers, u.headgear, u.belts).sumOf { it.smart }
-        return ((sum - 52) / 27.0 * 70.0).coerceIn(0.0, 70.0)
+        return ((sum - 48) / 31.0 * 70.0).coerceIn(0.0, 70.0)
     }
 
     /**
@@ -57,11 +84,13 @@ object UniformRules {
 
     fun regaliaScore(u: UniformConfig): Int = (paradeSmartness(u) + hierarchy(u)).roundToInt().coerceIn(0, 100)
 
-    /** Field Doctrine effectiveness from field kit: 0.9 (basic) to 1.1 (best). */
+    /** Field Doctrine effectiveness from field kit: the starting kit is 1.0; better camo and cover add up to +10%. */
     fun fieldKitMultiplier(u: UniformConfig): Double {
         val smart = u.fieldPattern.smart + u.fieldCover.smart
-        return (0.9 + (smart - 18) / 6.0 * 0.2).coerceIn(0.9, 1.1)
+        return (1.0 + (smart - 20) * 0.02).coerceIn(1.0, 1.1)
     }
+
+    const val SABRE_QM_TIER = 2
 
     /** Corps morale pull from the uniform: pride in a sharp uniform, grumbling about a shabby one. */
     fun moraleEffect(u: UniformConfig): Double = (regaliaScore(u) - 60) / 10.0

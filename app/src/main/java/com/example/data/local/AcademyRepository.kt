@@ -6,7 +6,9 @@ import com.example.domain.model.Alumnus
 import com.example.domain.model.Award
 import com.example.domain.model.AwardReview
 import com.example.domain.model.Billet
-import com.example.domain.model.Branch
+import com.example.domain.model.Building
+import com.example.domain.model.Project
+import com.example.domain.model.Specialty
 import com.example.domain.model.Cadet
 import com.example.domain.model.ClassYear
 import com.example.domain.model.Company
@@ -76,6 +78,8 @@ class AcademyRepository(private val dao: AcademyDao) {
             rigorName = curriculum.rigor.name,
             uniformCsv = UniformCodec.encode(uniform),
             boardUsedCsv = encodeAwards(academy.boardUsed),
+            campusCsv = academy.campus.entries.joinToString(";") { "${it.key.name}=${it.value}" },
+            projectsCsv = academy.projects.joinToString(";") { "${it.building.name}=${it.toTier}:${it.weeksLeft}" },
             reviewsText = academy.reviews.joinToString("\n") { "${it.cadetId}|${it.award.name}|${it.reason.replace("\n", " ").replace("|", "/")}" }
         )
 
@@ -92,6 +96,16 @@ class AcademyRepository(private val dao: AcademyDao) {
             billets = pairs(billetsCsv).mapNotNull { (k, v) -> Billet.entries.firstOrNull { it.name == k }?.let { it to v } }.toMap(),
             rngSeed = rngSeed,
             boardUsed = decodeAwards(boardUsedCsv),
+            campus = pairs(campusCsv).mapNotNull { (k, v) ->
+                val b = Building.entries.firstOrNull { it.name == k } ?: return@mapNotNull null
+                b to (v.toIntOrNull()?.coerceIn(0, 4) ?: return@mapNotNull null)
+            }.toMap(),
+            projects = pairs(projectsCsv).mapNotNull { (k, v) ->
+                val b = Building.entries.firstOrNull { it.name == k } ?: return@mapNotNull null
+                val to = v.substringBefore(":").toIntOrNull() ?: return@mapNotNull null
+                val left = v.substringAfter(":").toIntOrNull() ?: return@mapNotNull null
+                Project(b, to, left)
+            },
             reviews = reviewsText.split("\n").mapNotNull { line ->
                 val p = line.split("|")
                 val award = Award.entries.firstOrNull { it.name == p.getOrNull(1) } ?: return@mapNotNull null
@@ -119,7 +133,7 @@ class AcademyRepository(private val dao: AcademyDao) {
         fun Cadet.toEntity() = CadetEntity(
             id, firstName, lastName, skinTone.name, faceSeed, hometown, classYear.name, company.name,
             leadership, tactics, academics, fitness, discipline, morale, fatigue, potential, demerits, onProbation, lastMentoredTurn,
-            encodeAwards(awards), cleanTerms
+            encodeAwards(awards), cleanTerms, specialty?.name, declared?.name, specialtyOverdue, counseledTurn
         )
 
         fun CadetEntity.toModel() = Cadet(
@@ -130,11 +144,15 @@ class AcademyRepository(private val dao: AcademyDao) {
             leadership = leadership, tactics = tactics, academics = academics, fitness = fitness, discipline = discipline,
             morale = morale, fatigue = fatigue, potential = potential, demerits = demerits,
             onProbation = onProbation, lastMentoredTurn = lastMentoredTurn,
-            awards = decodeAwards(awardsCsv), cleanTerms = cleanTerms
+            awards = decodeAwards(awardsCsv), cleanTerms = cleanTerms,
+            specialty = Specialty.entries.firstOrNull { it.name == specialtyName },
+            declared = Specialty.entries.firstOrNull { it.name == declaredName },
+            specialtyOverdue = specialtyOverdue,
+            counseledTurn = counseledTurn
         )
 
-        fun Alumnus.toEntity() = AlumnusEntity(id, name, gradYear, overall, branch.name, classRank, honors)
-        fun AlumnusEntity.toModel() = Alumnus(id, name, gradYear, overall, enumOr(branchName, Branch.FIELD_COMMAND), classRank, honors)
+        fun Alumnus.toEntity() = AlumnusEntity(id, name, gradYear, overall, specialty.name, classRank, honors)
+        fun AlumnusEntity.toModel() = Alumnus(id, name, gradYear, overall, enumOr(branchName, Specialty.INFANTRY), classRank, honors)
 
         fun WeeklyReport.toEntity() = ReportEntity(
             turn = turn, title = title,

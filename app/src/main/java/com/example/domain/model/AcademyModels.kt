@@ -28,12 +28,34 @@ enum class Attribute(val title: String, val short: String) {
     DISCIPLINE("Discipline", "DIS")
 }
 
-/** Aegis Command branches graduates are commissioned into (the Aegis Ops 2.0 universe). */
-enum class Branch(val title: String, val keyAttributes: List<Attribute>) {
-    TACTICAL_CORPS("Aegis Tactical Corps", listOf(Attribute.TACTICS, Attribute.FITNESS)),
-    STRATEGIC_INTEL("Strategic Intelligence", listOf(Attribute.ACADEMICS, Attribute.TACTICS)),
-    ENGINEERS("Corps of Engineers", listOf(Attribute.ACADEMICS, Attribute.DISCIPLINE)),
-    FIELD_COMMAND("Field Command", listOf(Attribute.LEADERSHIP, Attribute.DISCIPLINE))
+/** Insignia drawn on a specialty's collar brass. */
+enum class Emblem { STAR, CROSSED_RIFLES, CASTLE, CADUCEUS, LIGHTNING, ARROWHEAD }
+
+/**
+ * Cadet specialties, matching the Aegis Ops MOSs graduates commission into. A cadet declares one (as early
+ * as enrollment, by the end of Yearling year) and the Superintendent approves it. [weights] are what the
+ * specialty calls for; a declared cadet grows faster in its [keyAttributes].
+ */
+enum class Specialty(
+    val title: String,
+    val short: String,
+    val weights: Map<Attribute, Double>,
+    /** Branch color for the collar, cord and field tab, ARGB. */
+    val color: Long,
+    /** Second cord color (the cord is braided in two colors), ARGB. */
+    val cordAccent: Long,
+    val emblem: Emblem
+) {
+    COMMAND_STAFF("Command & Staff", "CMD", mapOf(Attribute.LEADERSHIP to 0.6, Attribute.ACADEMICS to 0.4), 0xFF8C1D28, 0xFFD9AE4F, Emblem.STAR),
+    INFANTRY("Infantry", "INF", mapOf(Attribute.TACTICS to 0.55, Attribute.FITNESS to 0.45), 0xFF6FA8DC, 0xFF6FA8DC, Emblem.CROSSED_RIFLES),
+    ENGINEERS("Engineers & EOD", "ENG", mapOf(Attribute.ACADEMICS to 0.45, Attribute.DISCIPLINE to 0.35, Attribute.TACTICS to 0.2), 0xFFC0392B, 0xFFF4F2EE, Emblem.CASTLE),
+    MEDICAL("Medical", "MED", mapOf(Attribute.ACADEMICS to 0.55, Attribute.DISCIPLINE to 0.25, Attribute.FITNESS to 0.2), 0xFF6B1E2E, 0xFFF4F2EE, Emblem.CADUCEUS),
+    SIGNALS("Signals", "SIG", mapOf(Attribute.ACADEMICS to 0.5, Attribute.TACTICS to 0.5), 0xFFE07B24, 0xFFF4F2EE, Emblem.LIGHTNING),
+    RECON("Reconnaissance", "RCN", mapOf(Attribute.TACTICS to 0.4, Attribute.FITNESS to 0.35, Attribute.LEADERSHIP to 0.25), 0xFF1B1B1D, 0xFFD9AE4F, Emblem.ARROWHEAD);
+
+    val keyAttributes: Set<Attribute> get() = weights.keys
+
+    fun fit(c: Cadet): Double = weights.entries.sumOf { (a, w) -> c.attr(a) * w }
 }
 
 enum class SkinTone(val argb: Long, val shadowArgb: Long) {
@@ -70,7 +92,15 @@ data class Cadet(
     /** Awards held: count for repeatable ribbons, grade (1..3) for Marksmanship, 1 otherwise. */
     val awards: Map<Award, Int> = emptyMap(),
     /** Consecutive terms finished without a demerit (Honor Code Ribbon). */
-    val cleanTerms: Int = 0
+    val cleanTerms: Int = 0,
+    /** Approved specialty. */
+    val specialty: Specialty? = null,
+    /** A declaration awaiting the Superintendent's approval. */
+    val declared: Specialty? = null,
+    /** Still undeclared at the end of Yearling year: on the Superintendent's desk. */
+    val specialtyOverdue: Boolean = false,
+    /** Week (turn) the Superintendent last talked with him about his declaration. */
+    val counseledTurn: Int = -1
 ) {
     fun holds(a: Award) = (awards[a] ?: 0) > 0
     val awardCount: Int get() = awards.values.count { it > 0 }
@@ -99,9 +129,8 @@ data class Cadet(
 
     val overall: Double get() = (leadership + tactics + academics + fitness + discipline) / 5.0
 
-    /** Best-fit commissioning branch: the one whose key attributes average highest. */
-    val bestBranch: Branch
-        get() = Branch.entries.maxBy { b -> b.keyAttributes.sumOf { attr(it) } }
+    /** The specialty this cadet's strengths suit best. */
+    val bestSpecialty: Specialty get() = Specialty.entries.maxBy { it.fit(this) }
 
     val potentialLabel: String
         get() = when {
@@ -172,7 +201,10 @@ data class AcademyState(
     /** Board awards conferred this academic year. */
     val boardUsed: Map<Award, Int> = emptyMap(),
     /** Awards called into question, awaiting the Commandant's decision. */
-    val reviews: List<AwardReview> = emptyList()
+    val reviews: List<AwardReview> = emptyList(),
+    /** Building tiers that differ from where they started (see [Building.startTier]). */
+    val campus: Map<Building, Int> = emptyMap(),
+    val projects: List<Project> = emptyList()
 ) {
     /** A running week counter across the whole career (1-based). */
     val turn: Int get() = (year - 1) * WEEKS_PER_YEAR + (if (semester == Semester.SPRING) WEEKS_PER_SEMESTER else 0) + week
@@ -192,7 +224,7 @@ data class Alumnus(
     val name: String,
     val gradYear: Int,
     val overall: Int,
-    val branch: Branch,
+    val specialty: Specialty,
     val classRank: Int,
     val honors: String
 )

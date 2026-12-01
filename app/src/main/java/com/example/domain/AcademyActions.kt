@@ -27,7 +27,27 @@ object AcademyActions {
         return state.copy(curriculum = state.curriculum.copy(hours = state.curriculum.hours + (pillar to allowed)))
     }
 
-    fun setUniform(state: GameState, u: com.example.domain.model.UniformConfig): GameState = state.copy(uniform = u)
+    fun setUniform(state: GameState, u: com.example.domain.model.UniformConfig): Outcome {
+        val locked = UniformRules.lockedItem(u, CampusRules.qmTier(state.academy))
+        if (locked != null) return Outcome.Refused("${locked.first} needs the Quartermaster & Tailor at Tier ${locked.second}.")
+        return Outcome.Ok(state.copy(uniform = u), "Uniform orders issued.")
+    }
+
+    fun build(state: GameState, b: com.example.domain.model.Building): Outcome = CampusRules.start(state, b)
+    fun rush(state: GameState, b: com.example.domain.model.Building): Outcome = CampusRules.rush(state, b)
+    fun approveSpecialty(state: GameState, id: String) = SpecialtyRules.approve(state, id)
+    fun denySpecialty(state: GameState, id: String) = SpecialtyRules.deny(state, id)
+    fun assignSpecialty(state: GameState, id: String, sp: com.example.domain.model.Specialty) = SpecialtyRules.assign(state, id, sp)
+    fun separate(state: GameState, id: String) = SpecialtyRules.separate(state, id)
+    fun counsel(state: GameState, id: String, toward: com.example.domain.model.Specialty) = SpecialtyRules.counsel(state, id, toward)
+
+    // ---- Testing grants (testing mode only) ----
+    const val GRANT_TREASURY = 10_000
+    const val GRANT_PRESTIGE = 50
+    const val GRANT_HONOR = 5.0
+    fun grantTreasury(s: GameState) = s.copy(academy = s.academy.copy(treasury = s.academy.treasury + GRANT_TREASURY))
+    fun grantPrestige(s: GameState) = s.copy(academy = s.academy.copy(prestige = (s.academy.prestige + GRANT_PRESTIGE).coerceAtMost(1000)))
+    fun grantHonor(s: GameState) = s.copy(academy = s.academy.copy(honor = (s.academy.honor + GRANT_HONOR).coerceAtMost(100.0)))
 
     fun setRigor(state: GameState, rigor: Rigor): GameState = state.copy(curriculum = state.curriculum.copy(rigor = rigor))
 

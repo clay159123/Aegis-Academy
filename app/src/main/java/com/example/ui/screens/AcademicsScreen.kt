@@ -128,8 +128,8 @@ private fun ProjectionCard(game: GameState) {
         fitness = avg { it.fitness }, discipline = avg { it.discipline },
         morale = game.corpsMorale, fatigue = game.corpsFatigue, potential = 1.0
     )
-    val hours = AcademySimulationEngine.attributeHours(game.curriculum, com.example.domain.UniformRules.fieldKitMultiplier(game.uniform))
-    val settle = AcademySimulationEngine.projectedFatigue(game.curriculum, typical.fitness)
+    val hours = AcademySimulationEngine.trainingHours(game)
+    val settle = AcademySimulationEngine.projectedFatigue(game.curriculum, typical.fitness, com.example.domain.CampusRules.recoveryBonus(game.academy))
     val ledger = AcademySimulationEngine.ledger(game)
     StoneCard(title = "Projected Weekly Gains") {
         Text("For a typical cadet at today's corps averages.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

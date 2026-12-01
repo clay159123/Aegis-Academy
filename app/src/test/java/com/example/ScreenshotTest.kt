@@ -20,6 +20,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import org.junit.Rule
 import com.example.domain.model.Award as A
+import com.example.domain.model.Building as B
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -82,6 +83,20 @@ class ScreenshotTest {
         s = s.copy(academy = s.academy.copy(reviews = listOf(com.example.domain.model.AwardReview(c.id, c.awards.keys.first(), "11 demerits this term"))))
         shoot("awards") { com.example.ui.screens.AwardsScreen(s, PaddingValues(), { _, _ -> }, { _, _ -> }) }
     }
+    private fun campusAt(tiers: (com.example.domain.model.Building) -> Int, sem: com.example.domain.model.Semester, projects: List<com.example.domain.model.Project> = emptyList()): com.example.domain.model.GameState {
+        val s = StarterAcademy.create(42)
+        return s.copy(academy = s.academy.copy(semester = sem, campus = com.example.domain.model.Building.entries.associateWith(tiers), projects = projects))
+    }
+    @Test fun campusStart() { shoot("campus_start") { com.example.ui.screens.CampusMap(StarterAcademy.create(42)) {} } }
+    @Test fun campusMid() {
+        val s = campusAt({ b -> when (b) { B.SUPERINTENDENTS_HALL, B.ACADEMIC_HALL, B.PARADE_PLAIN -> 3; B.TACTICS_CENTER, B.GYMNASIUM -> 1; B.INFIRMARY, B.HERITAGE_HALL -> 0; else -> 2 } },
+            com.example.domain.model.Semester.SPRING, listOf(com.example.domain.model.Project(B.INFIRMARY, 1, 1), com.example.domain.model.Project(B.MESS_HALL, 3, 4)))
+        shoot("campus_mid") { com.example.ui.screens.CampusMap(s) {} }
+    }
+    @Test fun campusT1() { shoot("campus_t1") { com.example.ui.screens.CampusMap(campusAt({ 1 }, com.example.domain.model.Semester.SPRING)) {} } }
+    @Test fun campusT2() { shoot("campus_t2") { com.example.ui.screens.CampusMap(campusAt({ 2 }, com.example.domain.model.Semester.FALL)) {} } }
+    @Test fun campusT3() { shoot("campus_t3") { com.example.ui.screens.CampusMap(campusAt({ 3 }, com.example.domain.model.Semester.SPRING)) {} } }
+    @Test fun campusFull() { shoot("campus_full") { com.example.ui.screens.CampusMap(campusAt({ 4 }, com.example.domain.model.Semester.FALL)) {} } }
     @Test fun studio() { shoot("studio") { com.example.ui.screens.UniformStudioScreen(StarterAcademy.create(42), PaddingValues()) {} } }
     @Test fun studioField() {
         // Field preview: flip the default mode by rendering figures directly
@@ -139,6 +154,17 @@ class ScreenshotTest {
                 }
                 val c = s.cadets[53].copy(awards = sets[2])
                 com.example.ui.components.CadetFigure(c, com.example.ui.components.CadetLook(s.uniform, com.example.domain.model.CadetRank.SERGEANT, com.example.domain.model.UniformMode.FIELD), androidx.compose.ui.unit.Dp(200f))
+            }
+        }
+    }
+    @Test fun specialties() {
+        val s = StarterAcademy.create(42)
+        val SP = com.example.domain.model.Specialty.entries
+        shoot("specialties") {
+            androidx.compose.foundation.layout.FlowRow {
+                SP.forEachIndexed { i, sp -> com.example.ui.components.CadetFigure(s.cadets[40 + i], com.example.ui.components.CadetLook(s.uniform, com.example.domain.model.CadetRank.SERGEANT, specialty = sp), androidx.compose.ui.unit.Dp(150f)) }
+                SP.forEachIndexed { i, sp -> com.example.ui.components.CadetFigure(s.cadets[40 + i], com.example.ui.components.CadetLook(s.uniform.copy(specialtyMark = com.example.domain.model.SpecialtyMark.COLORED_COLLAR), com.example.domain.model.CadetRank.SERGEANT, specialty = sp), androidx.compose.ui.unit.Dp(150f)) }
+                SP.forEachIndexed { i, sp -> com.example.ui.components.CadetFigure(s.cadets[40 + i], com.example.ui.components.CadetLook(s.uniform, com.example.domain.model.CadetRank.SERGEANT, com.example.domain.model.UniformMode.FIELD, specialty = sp), androidx.compose.ui.unit.Dp(150f)) }
             }
         }
     }

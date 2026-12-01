@@ -48,7 +48,7 @@ object CadetFactory {
         val standout = rng.nextInt(5)
         val values = DoubleArray(5) { roll() }
         values[standout] = (values[standout] + rng.nextDouble(6.0, 14.0)).coerceAtMost(98.0)
-        return Cadet(
+        val cadet = Cadet(
             id = id,
             firstName = first,
             lastName = lastNames[rng.nextInt(lastNames.size)],
@@ -66,6 +66,8 @@ object CadetFactory {
             fatigue = rng.nextDouble(5.0, 15.0),
             potential = rng.nextDouble(0.78, 1.28)
         )
+        // Some arrive already set on a specialty; it still needs the Superintendent's approval.
+        return if (rng.nextInt(100) < SpecialtyRules.ENROLL_DECLARED_PCT) cadet.copy(declared = SpecialtyRules.preference(cadet, rng)) else cadet
     }
 
     /** Applicant quality from prestige: a 250-prestige academy draws an average class. */

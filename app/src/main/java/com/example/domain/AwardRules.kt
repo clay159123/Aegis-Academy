@@ -29,7 +29,9 @@ object AwardRules {
 
     // ---------- Board awards ----------
 
-    fun remaining(a: AcademyState, award: Award): Int = (award.annualMax - (a.boardUsed[award] ?: 0)).coerceAtLeast(0)
+    fun allotment(a: AcademyState, award: Award): Int = award.annualMax + CampusRules.extraBoardAllotment(a, award)
+
+    fun remaining(a: AcademyState, award: Award): Int = (allotment(a, award) - (a.boardUsed[award] ?: 0)).coerceAtLeast(0)
 
     /** The board's short list for [award], best first. */
     fun candidates(state: GameState, award: Award): List<Cadet> {
@@ -99,13 +101,14 @@ object AwardRules {
         if (s.academy.semester == Semester.SPRING) {
             // Range qualification
             s.cadets.forEach { c ->
-                val q = c.tactics * 0.6 + c.discipline * 0.4 + rng.nextDouble(-6.0, 6.0)
+                val q = c.tactics * 0.6 + c.discipline * 0.4 + CampusRules.rangeBonus(s.academy) + rng.nextDouble(-6.0, 6.0)
                 val grade = when { q >= 74 -> 3; q >= 63 -> 2; q >= 53 -> 1; else -> 0 }
                 if (grade > (c.awards[Award.MARKSMANSHIP] ?: 0)) give(c, Award.MARKSMANSHIP, grade)
             }
             // Field qualification
             if (s.curriculum.hoursFor(Pillar.FIELD_DOCTRINE) >= 3) {
-                s.cadets.filter { it.tactics >= 58 && it.fitness >= 55 && !it.holds(Award.FIELD_DOCTRINE) }.forEach { give(it, Award.FIELD_DOCTRINE) }
+                val ease = CampusRules.fieldBadgeEase(s.academy)
+                s.cadets.filter { it.tactics >= 58 - ease && it.fitness >= 55 - ease && !it.holds(Award.FIELD_DOCTRINE) }.forEach { give(it, Award.FIELD_DOCTRINE) }
             }
             // Honor Company
             val best = Company.entries.maxByOrNull { co ->
