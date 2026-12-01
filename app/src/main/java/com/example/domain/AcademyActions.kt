@@ -34,6 +34,15 @@ object AcademyActions {
     }
 
     fun build(state: GameState, b: com.example.domain.model.Building): Outcome = CampusRules.start(state, b)
+    fun rush(state: GameState, b: com.example.domain.model.Building): Outcome = CampusRules.rush(state, b)
+
+    // ---- Testing grants (testing mode only) ----
+    const val GRANT_TREASURY = 10_000
+    const val GRANT_PRESTIGE = 50
+    const val GRANT_HONOR = 5.0
+    fun grantTreasury(s: GameState) = s.copy(academy = s.academy.copy(treasury = s.academy.treasury + GRANT_TREASURY))
+    fun grantPrestige(s: GameState) = s.copy(academy = s.academy.copy(prestige = (s.academy.prestige + GRANT_PRESTIGE).coerceAtMost(1000)))
+    fun grantHonor(s: GameState) = s.copy(academy = s.academy.copy(honor = (s.academy.honor + GRANT_HONOR).coerceAtMost(100.0)))
 
     fun setRigor(state: GameState, rigor: Rigor): GameState = state.copy(curriculum = state.curriculum.copy(rigor = rigor))
 

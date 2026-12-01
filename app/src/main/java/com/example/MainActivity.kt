@@ -124,9 +124,14 @@ fun AcademyApp(vm: AcademyViewModel) {
                 onOpenReport = { openReport = it },
                 onOpenCorps = { tab = Tab.CORPS },
                 onOpenAwards = { tab = Tab.REGALIA; regaliaPage = RegaliaPage.AWARDS },
-                onNewCareer = vm::startNewCareer
+                onNewCareer = vm::startNewCareer,
+                testing = ui.testing,
+                onTesting = vm::setTesting,
+                onGrantTreasury = vm::grantTreasury,
+                onGrantPrestige = vm::grantPrestige,
+                onGrantHonor = vm::grantHonor
             )
-            Tab.CAMPUS -> CampusScreen(game, padding, onBuild = vm::build)
+            Tab.CAMPUS -> CampusScreen(game, padding, onBuild = vm::build, onRush = vm::rush)
             Tab.ACADEMICS -> AcademicsScreen(game, padding, onSetHours = vm::setHours, onSetRigor = vm::setRigor)
             Tab.CORPS -> CorpsScreen(game, padding, onMentor = vm::mentor, onAppoint = vm::appoint, onVacate = vm::vacate)
             Tab.REGALIA -> RegaliaScreen(

@@ -26,7 +26,9 @@ data class AcademyUiState(
     val reports: List<WeeklyReport> = emptyList(),
     /** The briefing to show right after a week resolves. */
     val freshReport: WeeklyReport? = null,
-    val message: String? = null
+    val message: String? = null,
+    /** Testing mode: tap Treasury, Prestige or Honor to add some. On by default during development. */
+    val testing: Boolean = true
 )
 
 /**
@@ -94,6 +96,7 @@ class AcademyViewModel(app: Application) : AndroidViewModel(app) {
             is AcademyActions.Outcome.Refused -> _ui.update { it.copy(message = o.reason) }
         } }
     }
+    fun rush(b: com.example.domain.model.Building) { _ui.value.game?.let { apply(AcademyActions.rush(it, b)) } }
     fun build(b: com.example.domain.model.Building) { _ui.value.game?.let { apply(AcademyActions.build(it, b)) } }
     fun mentor(cadetId: String, a: Attribute) { _ui.value.game?.let { apply(AcademyActions.mentor(it, cadetId, a)) } }
     fun appoint(b: Billet, cadetId: String) { _ui.value.game?.let { apply(AcademyActions.appoint(it, b, cadetId)) } }
@@ -101,6 +104,16 @@ class AcademyViewModel(app: Application) : AndroidViewModel(app) {
     fun confer(a: com.example.domain.model.Award, cadetId: String) { _ui.value.game?.let { apply(AcademyActions.confer(it, a, cadetId)) } }
     fun settleReview(index: Int, revoke: Boolean) { _ui.value.game?.let { apply(AcademyActions.settleReview(it, index, revoke)) } }
     fun resolveDilemma(choice: Int) { _ui.value.game?.let { apply(AcademyActions.resolveDilemma(it, choice)) } }
+
+    fun setTesting(on: Boolean) = _ui.update { it.copy(testing = on, message = if (on) "Testing mode on: tap Treasury, Prestige or Honor to add some." else "Testing mode off.") }
+    private fun grant(f: (GameState) -> GameState, msg: String) {
+        if (!_ui.value.testing) return
+        mutate(f)
+        _ui.update { it.copy(message = msg) }
+    }
+    fun grantTreasury() = grant(AcademyActions::grantTreasury, "+${AcademyActions.GRANT_TREASURY} treasury (testing grant).")
+    fun grantPrestige() = grant(AcademyActions::grantPrestige, "+${AcademyActions.GRANT_PRESTIGE} Prestige (testing grant).")
+    fun grantHonor() = grant(AcademyActions::grantHonor, "+${AcademyActions.GRANT_HONOR.toInt()} Honor (testing grant).")
 
     fun dismissReport() = _ui.update { it.copy(freshReport = null) }
     fun consumeMessage() = _ui.update { it.copy(message = null) }

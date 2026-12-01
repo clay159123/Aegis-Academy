@@ -68,7 +68,12 @@ fun CommandScreen(
     onOpenReport: (WeeklyReport) -> Unit,
     onOpenCorps: () -> Unit,
     onOpenAwards: () -> Unit,
-    onNewCareer: () -> Unit
+    onNewCareer: () -> Unit,
+    testing: Boolean = false,
+    onTesting: (Boolean) -> Unit = {},
+    onGrantTreasury: () -> Unit = {},
+    onGrantPrestige: () -> Unit = {},
+    onGrantHonor: () -> Unit = {}
 ) {
     val a = game.academy
     val extra = LocalAcademyColors.current
@@ -79,17 +84,17 @@ fun CommandScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            item { Header(a, onNewCareer) }
+            item { Header(a, onNewCareer, testing, onTesting) }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Kpi("Treasury", money(a.treasury), Modifier.weight(1f), tint = if (a.treasury < 0) extra.negative else MaterialTheme.colorScheme.onSurface)
-                        Kpi("Prestige", "${a.prestige} · ${prestigeTier(a.prestige)}", Modifier.weight(1f), tint = extra.brass)
+                        Kpi("Treasury", money(a.treasury), Modifier.weight(1f), tint = if (a.treasury < 0) extra.negative else MaterialTheme.colorScheme.onSurface, onClick = if (testing) onGrantTreasury else null)
+                        Kpi("Prestige", "${a.prestige} · ${prestigeTier(a.prestige)}", Modifier.weight(1f), tint = extra.brass, onClick = if (testing) onGrantPrestige else null)
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         val m = game.corpsMorale
                         Kpi("Corps Morale", "${m.roundToInt()}", Modifier.weight(1f), tint = band(m))
-                        Kpi("Honor", "${a.honor.roundToInt()}", Modifier.weight(1f), tint = band(a.honor))
+                        Kpi("Honor", "${a.honor.roundToInt()}", Modifier.weight(1f), tint = band(a.honor), onClick = if (testing) onGrantHonor else null)
                         Kpi("Corps", "${game.cadets.size}", Modifier.weight(1f))
                     }
                 }
@@ -219,7 +224,7 @@ private fun band(v: Double) = LocalAcademyColors.current.let { x ->
 }
 
 @Composable
-private fun Header(a: AcademyState, onNewCareer: () -> Unit) {
+private fun Header(a: AcademyState, onNewCareer: () -> Unit, testing: Boolean, onTesting: (Boolean) -> Unit) {
     var menu by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -232,6 +237,7 @@ private fun Header(a: AcademyState, onNewCareer: () -> Unit) {
         Box {
             IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "Academy menu") }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(text = { Text(if (testing) "Testing mode: On" else "Testing mode: Off") }, onClick = { menu = false; onTesting(!testing) })
                 DropdownMenuItem(text = { Text("Start a new career") }, onClick = { menu = false; confirm = true })
             }
         }

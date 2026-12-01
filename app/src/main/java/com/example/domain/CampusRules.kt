@@ -54,6 +54,22 @@ object CampusRules {
         )
     }
 
+    const val RUSH_PRESTIGE_PER_WEEK = 5
+
+    /** Prestige to finish a project now, as in Aegis Ops: paid per week left. */
+    fun rushCost(p: Project): Int = (p.weeksLeft * RUSH_PRESTIGE_PER_WEEK).coerceAtLeast(RUSH_PRESTIGE_PER_WEEK)
+
+    fun rush(state: GameState, b: Building): AcademyActions.Outcome {
+        val a = state.academy
+        val p = a.projects.firstOrNull { it.building == b } ?: return AcademyActions.Outcome.Refused("Nothing is being built there.")
+        val cost = rushCost(p)
+        if (a.prestige < cost) return AcademyActions.Outcome.Refused("Need $cost Prestige to rush the ${b.title}.")
+        return AcademyActions.Outcome.Ok(
+            state.copy(academy = a.copy(prestige = a.prestige - cost, campus = a.campus + (b to p.toTier), projects = a.projects - p)),
+            "${b.title} rushed to Tier ${p.toTier} for $cost Prestige."
+        )
+    }
+
     /** One week of construction. Finished buildings take their new tier. */
     fun progress(a: AcademyState): Pair<AcademyState, List<ReportLine>> {
         if (a.projects.isEmpty()) return a to emptyList()

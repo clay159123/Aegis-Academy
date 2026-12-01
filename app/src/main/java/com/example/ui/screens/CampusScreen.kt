@@ -62,7 +62,7 @@ import com.example.ui.theme.LocalAcademyColors
 import com.example.ui.theme.MonoStyle
 
 @Composable
-fun CampusScreen(game: GameState, contentPadding: PaddingValues, onBuild: (Building) -> Unit) {
+fun CampusScreen(game: GameState, contentPadding: PaddingValues, onBuild: (Building) -> Unit, onRush: (Building) -> Unit = {}) {
     var selected by rememberSaveable { mutableStateOf<Building?>(null) }
     val a = game.academy
     val extra = LocalAcademyColors.current
@@ -92,14 +92,18 @@ fun CampusScreen(game: GameState, contentPadding: PaddingValues, onBuild: (Build
                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                         color = extra.brass
                     )
-                    Text("${p.weeksLeft} ${if (p.weeksLeft == 1) "week" else "weeks"} to go", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${p.weeksLeft} ${if (p.weeksLeft == 1) "week" else "weeks"} to go", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                        val cost = CampusRules.rushCost(p)
+                        androidx.compose.material3.FilledTonalButton(onClick = { onRush(p.building) }, enabled = a.prestige >= cost) { Text("Rush ($cost Prestige)") }
+                    }
                     Spacer(Modifier.height(6.dp))
                 }
                 Text("Campus upkeep ${money(CampusRules.weeklyUpkeep(a))} a week.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
-    selected?.let { b -> BuildingDialog(game, b, onBuild = { onBuild(b); selected = null }, onDismiss = { selected = null }) }
+    selected?.let { b -> BuildingDialog(game, b, onBuild = { onBuild(b); selected = null }, onRush = { onRush(b); selected = null }, onDismiss = { selected = null }) }
 }
 
 @Composable
@@ -171,7 +175,7 @@ private fun shortName(b: Building) = when (b) {
 }
 
 @Composable
-private fun BuildingDialog(game: GameState, b: Building, onBuild: () -> Unit, onDismiss: () -> Unit) {
+private fun BuildingDialog(game: GameState, b: Building, onBuild: () -> Unit, onRush: () -> Unit, onDismiss: () -> Unit) {
     val a = game.academy
     val extra = LocalAcademyColors.current
     val tier = CampusRules.tier(a, b)
@@ -216,7 +220,10 @@ private fun BuildingDialog(game: GameState, b: Building, onBuild: () -> Unit, on
             }
         },
         confirmButton = {
-            if (tier < 4 && project == null) Button(onClick = onBuild, enabled = blocker == null) {
+            if (project != null) {
+                val cost = CampusRules.rushCost(project)
+                Button(onClick = onRush, enabled = a.prestige >= cost) { Text("Rush ($cost Prestige)") }
+            } else if (tier < 4) Button(onClick = onBuild, enabled = blocker == null) {
                 Text(if (tier == 0) "Break ground · ${money(CampusRules.cost(b, 1))}" else "Raise to Tier ${tier + 1} · ${money(CampusRules.cost(b, tier + 1))}")
             }
         },

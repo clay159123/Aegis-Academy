@@ -85,4 +85,23 @@ class CampusRulesTest {
         assertEquals(s.academy.campus, back.campus)
         assertEquals(s.academy.projects, back.projects)
     }
+
+    @Test fun `rushing spends prestige per week left and finishes at once`() {
+        val s0 = rich().let { it.copy(academy = it.academy.copy(prestige = 300)) }
+        val s1 = (AcademyActions.build(s0, Building.GYMNASIUM) as Outcome.Ok).state
+        val cost = CampusRules.rushCost(s1.academy.projects.single())
+        assertEquals(CampusRules.weeks(1) * CampusRules.RUSH_PRESTIGE_PER_WEEK, cost)
+        val s2 = (AcademyActions.rush(s1, Building.GYMNASIUM) as Outcome.Ok).state
+        assertEquals(1, CampusRules.tier(s2.academy, Building.GYMNASIUM))
+        assertTrue(s2.academy.projects.isEmpty())
+        assertEquals(300 - cost, s2.academy.prestige)
+        val poor = s1.copy(academy = s1.academy.copy(prestige = cost - 1))
+        assertTrue(AcademyActions.rush(poor, Building.GYMNASIUM) is Outcome.Refused)
+    }
+
+    @Test fun `testing grants add resources`() {
+        val s = StarterAcademy.create(1)
+        assertEquals(s.academy.treasury + AcademyActions.GRANT_TREASURY, AcademyActions.grantTreasury(s).academy.treasury)
+        assertEquals(s.academy.prestige + AcademyActions.GRANT_PRESTIGE, AcademyActions.grantPrestige(s).academy.prestige)
+    }
 }
