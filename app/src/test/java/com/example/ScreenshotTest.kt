@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import org.junit.Rule
+import com.example.ui.components.drawEmblem
+import androidx.compose.foundation.layout.size
 import com.example.domain.model.Award as A
 import com.example.domain.model.Building as B
 import org.junit.Test
@@ -200,6 +202,16 @@ class ScreenshotTest {
         shoot("guidons") {
             androidx.compose.foundation.layout.Row {
                 com.example.domain.model.Company.entries.forEach { com.example.ui.components.Guidon(it, s.academy.streamers[it]?.size ?: 0, androidx.compose.ui.unit.Dp(100f)) }
+            }
+        }
+    }
+    @Test fun emblems() {
+        shoot("emblems") {
+            androidx.compose.foundation.Canvas(androidx.compose.ui.Modifier.size(androidx.compose.ui.unit.Dp(400f), androidx.compose.ui.unit.Dp(200f))) {
+                drawRect(androidx.compose.ui.graphics.Color(0xFF2F5D9E))
+                com.example.domain.model.CompanyEmblem.entries.forEachIndexed { i, e ->
+                    drawEmblem(androidx.compose.ui.geometry.Offset(size.width * (0.125f + i * 0.25f), size.height / 2), size.width * 0.1f, e, androidx.compose.ui.graphics.Color(0xFFF2E3BC))
+                }
             }
         }
     }
