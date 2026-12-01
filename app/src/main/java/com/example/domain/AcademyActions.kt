@@ -70,16 +70,13 @@ object AcademyActions {
         )
     }
 
-    /** Who may hold a billet: firsties, or second classmen when no firstie is available. */
-    fun eligibleFor(state: GameState, billet: Billet) = state.cadets.filter { c ->
-        (billet.company == null || c.company == billet.company) &&
-            (c.classYear == ClassYear.FIRSTIE || c.classYear == ClassYear.SECOND_CLASS)
-    }.sortedWith(compareByDescending<com.example.domain.model.Cadet> { it.classYear.ordinal }.thenByDescending { it.leadership })
+    /** Who may hold a billet, best fit first. */
+    fun eligibleFor(state: GameState, billet: Billet) = ChainOfCommand.candidates(state.cadets, billet)
 
     fun appoint(state: GameState, billet: Billet, cadetId: String): Outcome {
         val cadet = state.cadet(cadetId) ?: return Outcome.Refused("That cadet is no longer at the academy.")
-        if (cadet !in eligibleFor(state, billet)) return Outcome.Refused("${cadet.formalName} is not eligible for ${billet.title}.")
         if (cadet.onProbation) return Outcome.Refused("Cadets on academic probation can't hold a billet.")
+        if (!ChainOfCommand.eligible(billet, cadet)) return Outcome.Refused("${cadet.formalName} is not eligible for ${billet.title}.")
         // A cadet holds one billet at a time.
         val billets = state.academy.billets.filterValues { it != cadetId } + (billet to cadetId)
         return Outcome.Ok(state.copy(academy = state.academy.copy(billets = billets)), "${cadet.formalName} appointed ${billet.title}.")
@@ -108,8 +105,24 @@ object AcademyActions {
             "The Awards Board adjourned, having conferred $n ${if (n == 1) "award" else "awards"}.")
     }
 
+    /** The Appointments Board: install the year's slate of billet holders. */
+    fun confirmAppointments(state: GameState, slate: Map<Billet, String>): Outcome {
+        val seen = mutableSetOf<String>()
+        slate.forEach { (b, id) ->
+            val c = state.cadet(id) ?: return Outcome.Refused("A chosen cadet is no longer at the academy.")
+            if (!ChainOfCommand.eligible(b, c)) return Outcome.Refused("${c.formalName} is not eligible for ${b.title}.")
+            if (!seen.add(id)) return Outcome.Refused("${c.formalName} can hold only one billet.")
+        }
+        val vacant = Billet.entries.size - slate.size
+        return Outcome.Ok(
+            state.copy(academy = state.academy.copy(billets = slate, appointmentsPending = false)),
+            "The year's appointments are made" + if (vacant > 0) ", with $vacant ${if (vacant == 1) "billet" else "billets"} left vacant." else "."
+        )
+    }
+
     /** Why the week can't advance yet, if anything stands in the way. */
     fun advanceBlocker(state: GameState): String? = when {
+        state.academy.appointmentsPending -> "Make the year's appointments before the term begins."
         state.academy.pendingDilemmaId != null -> "Settle the decision on your desk before advancing."
         AwardRules.boardInSession(state.academy) -> "The Awards Board must meet before Commissioning."
         else -> null

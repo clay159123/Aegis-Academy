@@ -143,6 +143,11 @@ fun AcademyApp(vm: AcademyViewModel) {
         }
     }
 
+    // Between academic years (and when a career begins) the Appointments Board fills every billet.
+    if (game.academy.appointmentsPending && ui.freshReport == null) {
+        com.example.ui.screens.AppointmentsBoard(game, onConfirm = vm::confirmAppointments)
+    }
+
     (ui.freshReport ?: openReport)?.let { r ->
         BriefingDialog(r, onDismiss = { if (ui.freshReport != null) vm.dismissReport() else openReport = null })
     }

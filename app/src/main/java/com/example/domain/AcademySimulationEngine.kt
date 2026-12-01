@@ -4,6 +4,7 @@ import com.example.domain.model.AcademyState
 import com.example.domain.model.Alumnus
 import com.example.domain.model.Attribute
 import com.example.domain.model.Billet
+import com.example.domain.model.BilletRole
 import com.example.domain.model.Specialty
 import com.example.domain.model.Cadet
 import com.example.domain.model.ClassYear
@@ -127,16 +128,36 @@ object AcademySimulationEngine {
 
         // 2) Leadership billets
         val billetHolders = academy.billets.mapNotNull { (b, id) -> input.cadet(id)?.let { b to it } }.toMap()
-        val firstCaptain = billetHolders[Billet.FIRST_CAPTAIN]
-        // A junior (Second Class) commander leads less effectively, and the Firsties under him resent it.
-        fun authority(c: Cadet) = if (c.classYear == ClassYear.SECOND_CLASS) JUNIOR_AUTHORITY else 1.0
-        val fcMorale = firstCaptain?.let { (it.leadership - 50) / 8 * authority(it) } ?: -2.0
-        val fcHonor = firstCaptain?.let { (it.leadership - 50) / 10 * authority(it) } ?: -2.0
+        fun holder(b: Billet) = billetHolders[b]
+        // A junior (Second Class) officer leads less effectively, and the Firsties under him resent it.
+        fun authority(b: Billet, c: Cadet) = if (b.role.officer && c.classYear == ClassYear.SECOND_CLASS) JUNIOR_AUTHORITY else 1.0
+        fun junior(b: Billet) = holder(b)?.let { b.role.officer && it.classYear == ClassYear.SECOND_CLASS } == true
+        val commander = holder(Billet.CORPS_COMMANDER)
+        val deputy = holder(Billet.DEPUTY_COMMANDER)
+        val csm = holder(Billet.COMMAND_SERGEANT_MAJOR)
+        // Corps staff: the commander sets morale and honor, the deputy adds to morale, the CSM to honor and good order
+        fun eff(b: Billet, c: Cadet) = ChainOfCommand.effectiveness(b, c)
+        val fcMorale = (commander?.let { (eff(Billet.CORPS_COMMANDER, it) - 50) / 8 } ?: -2.0) +
+            (deputy?.let { (eff(Billet.DEPUTY_COMMANDER, it) - 50) / 20 * authority(Billet.DEPUTY_COMMANDER, it) } ?: -0.5)
+        val fcHonor = (commander?.let { (eff(Billet.CORPS_COMMANDER, it) - 50) / 10 } ?: -2.0) +
+            (csm?.let { (eff(Billet.COMMAND_SERGEANT_MAJOR, it) - 50) / 15 } ?: -1.0)
+        // Companies: commander and XO lift morale; the first sergeant keeps order
         val companyLead = Company.entries.associateWith { co ->
-            billetHolders.entries.firstOrNull { it.key.company == co }?.value?.let { (it.leadership - 50) / 10 * authority(it) } ?: -3.0
+            val cmd = Billet.of(BilletRole.COMPANY_COMMANDER, co); val xo = Billet.of(BilletRole.EXECUTIVE_OFFICER, co)
+            (holder(cmd)?.let { (eff(cmd, it) - 50) / 10 * authority(cmd, it) } ?: -3.0) +
+                (holder(xo)?.let { (eff(xo, it) - 50) / 25 * authority(xo, it) } ?: -1.0)
         }
-        val juniorFc = firstCaptain?.classYear == ClassYear.SECOND_CLASS
-        val juniorCompanies = billetHolders.filter { it.key.company != null && it.value.classYear == ClassYear.SECOND_CLASS }.keys.mapNotNull { it.company }.toSet()
+        val companyConduct = Company.entries.associateWith { co ->
+            val fs = Billet.of(BilletRole.FIRST_SERGEANT, co)
+            holder(fs)?.let { 1.0 - ((eff(fs, it) - 40) / 40).coerceIn(0.0, 1.0) * 0.25 } ?: 1.1
+        }
+        // Squads: the squad leader looks after his cadets' morale and steadies the doubters
+        fun squadLeader(c: Cadet) = holder(Billet.of(BilletRole.SQUAD_LEADER, c.company, c.squad))
+        fun sqEff(c: Cadet, l: Cadet) = eff(Billet.of(BilletRole.SQUAD_LEADER, c.company, c.squad), l)
+        val squadMorale = { c: Cadet -> squadLeader(c)?.let { if (it.id == c.id) 0.0 else (sqEff(c, it) - 50) / 15 } ?: -2.0 }
+        val squadSteadiness = { c: Cadet -> squadLeader(c)?.let { 1.0 - ((sqEff(c, it) - 40) / 40).coerceIn(0.0, 1.0) * 0.25 } ?: 1.15 }
+        val juniorCorps = junior(Billet.DEPUTY_COMMANDER)
+        val juniorCompanies = Company.entries.filter { co -> junior(Billet.of(BilletRole.COMPANY_COMMANDER, co)) || junior(Billet.of(BilletRole.EXECUTIVE_OFFICER, co)) }.toSet()
         val billetIds = billetHolders.values.map { it.id }.toSet()
 
         // 3) Cadet development, fatigue, morale, conduct
@@ -150,14 +171,14 @@ object AcademySimulationEngine {
             val fatigue = c.fatigue + load(curriculum) * 0.9 * fitnessStrain(c.fitness) - recovery * c.fatigue - 15.0
             c = c.copy(fatigue = fatigue.coerceIn(0.0, 100.0))
 
-            val target = 62.0 + (academy.honor - 50) * 0.15 + fcMorale + uniformMorale + campusMorale + AwardRules.moraleBonus(c) + companyLead.getValue(c.company) -
+            val target = 62.0 + (academy.honor - 50) * 0.15 + fcMorale + uniformMorale + campusMorale + AwardRules.moraleBonus(c) + companyLead.getValue(c.company) + squadMorale(c0) -
                 c.fatigue * 0.35 - (if (c.onProbation) 8.0 else 0.0) -
                 (if (c.specialtyOverdue) SpecialtyRules.OVERDUE_MORALE else 0.0) -
-                (if (c.classYear == ClassYear.FIRSTIE && (juniorFc || c.company in juniorCompanies)) JUNIOR_RESENTMENT else 0.0)
+                (if (c.classYear == ClassYear.FIRSTIE && (juniorCorps || c.company in juniorCompanies)) JUNIOR_RESENTMENT else 0.0)
             val morale = c.morale + (target - c.morale) * 0.2 + rng.nextDouble(-2.0, 2.0)
             c = c.copy(morale = morale.coerceIn(0.0, 100.0))
 
-            val pIncident = (((60 - c.discipline) * 0.004 + (50 - c.morale) * 0.003 + if (c.fatigue > 70) 0.02 else 0.0) * 1.25).coerceIn(0.0, 0.35)
+            val pIncident = (((60 - c.discipline) * 0.004 + (50 - c.morale) * 0.003 + if (c.fatigue > 70) 0.02 else 0.0) * 1.25 * companyConduct.getValue(c.company)).coerceIn(0.0, 0.35)
             if (rng.nextDouble() < pIncident) {
                 incidents++
                 c = c.copy(demerits = c.demerits + 2 + rng.nextInt(3))
@@ -179,7 +200,7 @@ object AcademySimulationEngine {
         }
 
         // Doubts, resignations and medical discharges
-        val week = AttritionRules.weekly(cadets, start, curriculum.rigor, rng)
+        val week = AttritionRules.weekly(cadets, start, curriculum.rigor, rng, squadSteadiness)
         cadets = week.cadets
         lines += week.lines
         week.departed.forEach { (c, why) -> lines += ReportLine(ReportTone.BAD, "${c.formalName} (${c.classYear.title}) $why.") }
@@ -198,7 +219,7 @@ object AcademySimulationEngine {
         val honorTarget = 50 + curriculum.hoursFor(Pillar.DRILL_HONOR) * 2.5 + (avgDiscipline - 45) * 0.5 + fcHonor + CampusRules.honorTargetBonus(start)
         val honor = academy.honor + (honorTarget - academy.honor) * 0.08 - incidents * 0.4
         academy = academy.copy(honor = honor.coerceIn(0.0, 100.0))
-        val prestigeDrift = when { academy.honor >= 75 -> 1; academy.honor < 40 -> -1; else -> 0 }
+        val prestigeDrift = when { academy.honor >= 80 && academy.week % 2 == 0 -> 1; academy.honor < 40 -> -1; else -> 0 }
         academy = academy.copy(prestige = (academy.prestige + prestigeDrift + CampusRules.weeklyPrestige(start)).coerceIn(0, 1000))
 
         var alumni = input.alumni
@@ -261,6 +282,10 @@ object AcademySimulationEngine {
             }
         }
 
+        // Renown comes harder the more an academy already has: the week's prestige gains taper near the top.
+        val gained = academy.prestige - start.prestige
+        if (gained > 0) academy = academy.copy(prestige = start.prestige + (gained * prestigeTaper(start.prestige)).roundToInt().coerceAtLeast(1))
+
         lines.add(0, ReportLine(if (ledger.net >= 0) ReportTone.NEUTRAL else ReportTone.WARN,
             "Treasury ${Dilemmas.signed(ledger.net)}: appropriation ${ledger.appropriation}, payroll ${ledger.payroll}, upkeep ${ledger.upkeep}, curriculum ${ledger.curriculum}, uniforms ${ledger.uniforms}."))
 
@@ -282,6 +307,9 @@ object AcademySimulationEngine {
     fun examScore(c: Cadet): Double = c.academics - c.classYear.ordinal * 6.0 - (if (c.fatigue > 60) 8.0 else 0.0)
 
     const val DEANS_LIST_SCORE = 54.0
+
+    /** Share of a prestige gain an academy keeps at [prestige]: nearly all early on, a quarter near the top. */
+    fun prestigeTaper(prestige: Int): Double = (1.15 - prestige / 1000.0).coerceIn(0.15, 1.0)
 
     private data class ExamResult(val cadets: List<Cadet>, val lines: List<ReportLine>, val prestigeDelta: Int, val scores: Map<String, Double>)
 
@@ -318,7 +346,7 @@ object AcademySimulationEngine {
         val lines = mutableListOf<ReportLine>()
         val firsties = cadets.filter { it.classYear == ClassYear.FIRSTIE }.sortedByDescending { it.overall }
         val honorCut = (firsties.size / 10).coerceAtLeast(1)
-        val firstCaptainId = academy.billets[Billet.FIRST_CAPTAIN]
+        val firstCaptainId = academy.billets[Billet.CORPS_COMMANDER]
         val graduates = firsties.mapIndexed { i, c ->
             val honors = buildList {
                 if (i == 0) add("Distinguished Graduate") else if (i < honorCut + 1) add("Honor Graduate")
@@ -336,7 +364,7 @@ object AcademySimulationEngine {
             )
         }
         val quality = if (graduates.isEmpty()) 0.0 else graduates.map { it.overall }.average()
-        val prestigeGain = (graduates.size * ((quality - 50) / 6)).roundToInt().coerceIn(-20, 60) +
+        val prestigeGain = (graduates.size * ((quality - 50) / 12)).roundToInt().coerceIn(-20, 35) +
             (AwardRules.commissioningPrestige(firsties) * CampusRules.commissioningAwardFactor(academy)).roundToInt()
         val grant = graduates.size * COMMISSIONING_GRANT
         lines += ReportLine(ReportTone.CEREMONY, "The Class of Year ${academy.year} commissioned ${graduates.size} officers into Aegis Command (average ${quality.roundToInt()}).")
@@ -360,28 +388,22 @@ object AcademySimulationEngine {
         if (overdue > 0) lines += ReportLine(ReportTone.WARN, "$overdue ${if (overdue == 1) "Yearling ends" else "Yearlings end"} the year without a specialty. Each is on your desk with a recommendation.")
         val remaining = cadets.filter { it.classYear != ClassYear.FIRSTIE }.map { SpecialtyRules.flagOverdue(it).let { c -> c.copy(classYear = c.classYear.next ?: c.classYear) } }
         val prestige = (academy.prestige + prestigeGain + retention).coerceIn(0, 1000)
-        val intake = CadetFactory.intakeSize(prestige) + CampusRules.intakeBonus(academy)
+        // Applicants depend on prestige; the academy enrolls at most 100 cadets in all.
+        val applicants = CadetFactory.intakeSize(prestige) + CampusRules.intakeBonus(academy)
+        val room = (ChainOfCommand.MAX_CORPS - remaining.size).coerceAtLeast(0)
+        val intake = minOf(applicants, room)
         val quality0 = CadetFactory.intakeQuality(prestige) + CampusRules.intakeQualityBonus(academy)
-        val counts = Company.entries.associateWith { co -> remaining.count { it.company == co } }.toMutableMap()
         val nextId = (cadets.mapNotNull { it.id.removePrefix("c").toIntOrNull() }.maxOrNull() ?: 0) + 1
-        val plebes = List(intake) { i ->
-            val co = counts.minBy { it.value }.key
-            counts[co] = counts.getValue(co) + 1
-            CadetFactory.create(rng, "c${nextId + i}", ClassYear.PLEBE, co, quality0)
+        val plebes = mutableListOf<Cadet>()
+        repeat(intake) { i ->
+            val (co, sq) = ChainOfCommand.placement(remaining + plebes)
+            plebes += CadetFactory.create(rng, "c${nextId + i}", ClassYear.PLEBE, co, quality0).copy(squad = sq)
         }
-        lines += ReportLine(ReportTone.GOOD, "$intake new plebes reported for Year ${academy.year + 1}. Classes moved up.")
-        val graduatedIds = firsties.map { it.id }.toSet()
-        val billets = academy.billets.filterValues { it !in graduatedIds }.toMutableMap()
-        // Fill billets the graduates left with acting leaders from the new First Class.
-        val newFirsties = remaining.filter { it.classYear == ClassYear.FIRSTIE && !it.onProbation }.sortedByDescending { it.leadership }
-        val acting = mutableListOf<String>()
-        Billet.entries.filter { it !in billets }.forEach { b ->
-            newFirsties.firstOrNull { c -> (b.company == null || c.company == b.company) && c.id !in billets.values }?.let {
-                billets[b] = it.id
-                acting += "${it.formalName} (${b.title})"
-            }
-        }
-        if (acting.isNotEmpty()) lines += ReportLine(ReportTone.NEUTRAL, "Acting appointments: ${acting.joinToString()}. Review them in the Corps tab.")
+        lines += ReportLine(ReportTone.GOOD, "$intake new plebes reported for Year ${academy.year + 1}" +
+            (if (applicants > room) " (the corps is full at ${ChainOfCommand.MAX_CORPS})" else " from $applicants applicants") + ". Classes moved up.")
+        // Every billet comes open: the Appointments Board fills them before the new term begins.
+        val billets = emptyMap<Billet, String>()
+        lines += ReportLine(ReportTone.CEREMONY, "The chain of command stands down. The Appointments Board meets before the new year begins.")
         return GradResult(
             academy = academy.copy(
                 treasury = academy.treasury + grant,
@@ -391,6 +413,7 @@ object AcademySimulationEngine {
                 // A new academic year: the awards board starts fresh
                 boardUsed = emptyMap(),
                 boardAdjourned = false,
+                appointmentsPending = true,
                 classSizes = academy.classSizes + ((academy.year + 4) to intake)
             ),
             cadets = remaining + plebes,

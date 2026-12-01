@@ -1,0 +1,104 @@
+package com.example.domain
+
+import com.example.domain.model.Attribute
+import com.example.domain.model.Award
+import com.example.domain.model.Billet
+import com.example.domain.model.BilletRole
+import com.example.domain.model.GameState
+import com.example.domain.model.Specialty
+import com.example.domain.model.Cadet
+import com.example.domain.model.ClassYear
+import com.example.domain.model.Company
+
+/** Who may fill which billet, and acting appointments to fill vacancies. */
+object ChainOfCommand {
+    /** The most cadets the academy enrolls across all four classes. */
+    const val MAX_CORPS = 100
+
+    fun eligible(b: Billet, c: Cadet): Boolean =
+        c.classYear in b.role.eligible && !c.onProbation &&
+            (b.company == null || c.company == b.company) &&
+            (b.squad == null || c.squad == b.squad)
+
+    /** What each role calls for. */
+    fun weights(r: BilletRole): Map<Attribute, Double> = when (r) {
+        BilletRole.CORPS_COMMANDER -> mapOf(Attribute.LEADERSHIP to 0.5, Attribute.DISCIPLINE to 0.2, Attribute.ACADEMICS to 0.15, Attribute.TACTICS to 0.15)
+        BilletRole.DEPUTY_COMMANDER -> mapOf(Attribute.LEADERSHIP to 0.45, Attribute.DISCIPLINE to 0.3, Attribute.ACADEMICS to 0.25)
+        BilletRole.COMMAND_SERGEANT_MAJOR -> mapOf(Attribute.DISCIPLINE to 0.5, Attribute.LEADERSHIP to 0.3, Attribute.FITNESS to 0.2)
+        BilletRole.COMPANY_COMMANDER -> mapOf(Attribute.LEADERSHIP to 0.5, Attribute.TACTICS to 0.25, Attribute.DISCIPLINE to 0.25)
+        BilletRole.EXECUTIVE_OFFICER -> mapOf(Attribute.LEADERSHIP to 0.35, Attribute.ACADEMICS to 0.35, Attribute.DISCIPLINE to 0.3)
+        BilletRole.FIRST_SERGEANT -> mapOf(Attribute.DISCIPLINE to 0.5, Attribute.LEADERSHIP to 0.3, Attribute.FITNESS to 0.2)
+        BilletRole.SQUAD_LEADER -> mapOf(Attribute.LEADERSHIP to 0.4, Attribute.FITNESS to 0.3, Attribute.DISCIPLINE to 0.3)
+    }
+
+    /** How well a cadet would do in a role, 0..100: the role's attributes, then his record and standing. */
+    fun fit(r: BilletRole, c: Cadet): Double {
+        var f = weights(r).entries.sumOf { (a, w) -> c.attr(a) * w }
+        if (c.holds(Award.HONOR_CODE)) f += 3
+        if (c.holds(Award.COMMANDANTS_COMMENDATION)) f += 3
+        if (c.holds(Award.LEADERSHIP)) f += 2
+        if (r.officer && c.specialty == Specialty.COMMAND_STAFF) f += 2
+        f -= c.demerits * 0.6
+        if (c.morale < 40) f -= 4
+        if (c.wavering != null) f -= 8
+        if (r.officer && c.classYear == ClassYear.SECOND_CLASS) f -= 5
+        return f.coerceIn(0.0, 100.0)
+    }
+
+    /** Why he'd succeed or struggle in the role: strengths, then concerns. */
+    fun reasons(r: BilletRole, c: Cadet): Pair<List<String>, List<String>> {
+        val pros = mutableListOf<String>()
+        val cons = mutableListOf<String>()
+        weights(r).keys.sortedByDescending { c.attr(it) }.take(2).forEach { a ->
+            val v = c.attr(a).toInt()
+            if (v >= 55) pros += "${a.title} $v" else if (v < 40) cons += "${a.title} only $v"
+        }
+        if (c.holds(Award.HONOR_CODE)) pros += "Honor Code Ribbon"
+        if (c.holds(Award.COMMANDANTS_COMMENDATION)) pros += "Commendation"
+        if (c.holds(Award.LEADERSHIP)) pros += "Has led before"
+        if (r.officer && c.specialty == Specialty.COMMAND_STAFF) pros += "Command & Staff"
+        if (c.overall >= 65) pros += "Strong all-round"
+        if (c.academics >= 65 && r == BilletRole.EXECUTIVE_OFFICER) pros += "Sharp administrator"
+        if (c.demerits >= 6) cons += "${c.demerits} demerits"
+        if (c.morale < 40) cons += "Low morale"
+        if (c.wavering != null) cons += "Thinking of leaving"
+        if (r.officer && c.classYear == ClassYear.SECOND_CLASS) cons += "Junior: less authority, resented by Firsties"
+        return pros to cons
+    }
+
+    /** Candidates for [b], best fit first. */
+    fun candidates(cadets: List<Cadet>, b: Billet): List<Cadet> = cadets.filter { eligible(b, it) }
+        .sortedByDescending { fit(b.role, it) }
+
+    /** The board's recommended slate: every billet filled, senior billets chosen first. */
+    fun recommend(state: GameState): Map<Billet, String> = fillVacancies(emptyMap(), state.cadets).first
+
+    /** How effective the holder of [b] is (0..100), for the weekly effects. */
+    fun effectiveness(b: Billet, c: Cadet): Double = fit(b.role, c)
+
+    /** Drops holders who left or no longer qualify (after moving up a class, say). */
+    fun prune(billets: Map<Billet, String>, cadets: List<Cadet>): Map<Billet, String> {
+        val byId = cadets.associateBy { it.id }
+        return billets.filter { (b, id) -> byId[id]?.let { eligible(b, it) } == true }
+    }
+
+    /** Fills every vacant billet, senior billets first, with the best free candidate. Returns the new map and who was appointed. */
+    fun fillVacancies(billets: Map<Billet, String>, cadets: List<Cadet>): Pair<Map<Billet, String>, List<Pair<Billet, Cadet>>> {
+        val out = billets.toMutableMap()
+        val made = mutableListOf<Pair<Billet, Cadet>>()
+        Billet.entries.filter { it !in out }.forEach { b ->
+            candidates(cadets, b).firstOrNull { it.id !in out.values }?.let { out[b] = it.id; made += b to it }
+        }
+        return out to made
+    }
+
+    /** Company and squad for a newcomer: the smallest company, then its smaller squad. */
+    fun placement(cadets: List<Cadet>): Pair<Company, Int> {
+        val co = Company.entries.minBy { co -> cadets.count { it.company == co } }
+        val sq = (1..2).minBy { s -> cadets.count { it.company == co && it.squad == s } }
+        return co to sq
+    }
+
+    fun squadMembers(cadets: List<Cadet>, co: Company, squad: Int) = cadets.filter { it.company == co && it.squad == squad }
+    fun classSizesAtStart() = mapOf(ClassYear.PLEBE to 31, ClassYear.YEARLING to 26, ClassYear.SECOND_CLASS to 23, ClassYear.FIRSTIE to 20)
+}

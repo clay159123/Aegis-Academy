@@ -16,7 +16,7 @@ import org.junit.Test
 
 class AttritionRulesTest {
     private fun withWaverer(reason: WaverReason, morale: Double = 60.0): Pair<GameState, String> {
-        val s = StarterAcademy.create(8)
+        val s = newAcademy(8)
         val c = s.cadets.first { it.classYear == ClassYear.PLEBE }
         val w = c.copy(wavering = reason, morale = morale, deniedSpecialty = if (reason == WaverReason.SPECIALTY) Specialty.RECON else null)
         return s.copy(cadets = s.cadets.map { if (it.id == c.id) w else it }) to c.id
@@ -49,7 +49,7 @@ class AttritionRulesTest {
     @Test fun `left alone, waverers resign or steady within four weeks`() {
         val (s0, id) = withWaverer(WaverReason.PRESSURE, morale = 40.0)
         var s = s0.copy(academy = s0.academy.copy(pendingDilemmaId = null))
-        repeat(AttritionRules.MAX_WAVER_WEEKS) { s = AcademySimulationEngine.resolveWeek(s.copy(academy = s.academy.copy(pendingDilemmaId = null))).state }
+        repeat(AttritionRules.MAX_WAVER_WEEKS) { s = stepWeek(s.copy(academy = s.academy.copy(pendingDilemmaId = null))).state }
         val c = s.cadet(id)
         assertTrue(c == null || c.wavering == null || c.waverWeeks < AttritionRules.MAX_WAVER_WEEKS)
     }
@@ -61,11 +61,11 @@ class AttritionRulesTest {
     }
 
     @Test fun `entering class sizes are recorded and reported at graduation`() {
-        var s = StarterAcademy.create(8)
-        assertEquals(StarterAcademy.CADETS_PER_CLASS, s.academy.classSizes[1])
+        var s = newAcademy(8)
+        assertEquals(20, s.academy.classSizes[1])
         var sawClassLine = false
         repeat(24) {
-            val r = AcademySimulationEngine.resolveWeek(s.copy(academy = s.academy.copy(pendingDilemmaId = null)))
+            val r = stepWeek(s.copy(academy = s.academy.copy(pendingDilemmaId = null)))
             if (r.report.lines.any { it.text.startsWith("The Class of Year 1:") }) sawClassLine = true
             s = r.state
         }

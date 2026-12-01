@@ -6,23 +6,38 @@ package com.example.domain.model
  * rank, which comes from class year and billet.
  */
 
-/** Cadet rank. Class year sets the base rank; command billets raise it. */
-enum class CadetRank(val title: String, val short: String, val isOfficer: Boolean) {
-    PRIVATE("Cadet Private", "CDT PVT", false),
-    CORPORAL("Cadet Corporal", "CDT CPL", false),
-    SERGEANT("Cadet Sergeant", "CDT SGT", false),
-    LIEUTENANT("Cadet Lieutenant", "CDT LT", true),
-    CAPTAIN("Cadet Captain", "CDT CPT", true),
-    FIRST_CAPTAIN("First Captain", "1ST CPT", true);
+/** What a rank wears on the sleeve: chevrons, plus rockers below, bars below, and a diamond or star above. */
+data class RankInsignia(val chevrons: Int, val rockers: Int = 0, val bars: Int = 0, val diamond: Boolean = false, val star: Boolean = false)
 
-    /** Sleeve chevrons worn on parade: privates none, then two, three, three and a bar, four, four and a star. */
-    val chevrons: Int get() = when (this) { PRIVATE -> 0; CORPORAL -> 2; SERGEANT -> 3; LIEUTENANT -> 3; CAPTAIN -> 4; FIRST_CAPTAIN -> 4 }
+/**
+ * Cadet rank, lowest to highest. Class year sets the base rank; billets raise it. Order matters: the
+ * Regalia score checks that regalia never shrinks as rank rises.
+ */
+enum class CadetRank(val title: String, val short: String, val isOfficer: Boolean, val insignia: RankInsignia) {
+    PRIVATE("Cadet Private", "PVT", false, RankInsignia(0)),
+    CORPORAL("Cadet Corporal", "CPL", false, RankInsignia(2)),
+    SERGEANT("Cadet Sergeant", "SGT", false, RankInsignia(3)),
+    STAFF_SERGEANT("Cadet Staff Sergeant", "SSG", false, RankInsignia(3, rockers = 1)),
+    FIRST_SERGEANT("Cadet First Sergeant", "1SG", false, RankInsignia(3, rockers = 2, diamond = true)),
+    COMMAND_SERGEANT_MAJOR("Cadet Command Sergeant Major", "CSM", false, RankInsignia(3, rockers = 2, star = true)),
+    LIEUTENANT("Cadet Lieutenant", "LT", true, RankInsignia(3, bars = 1)),
+    FIRST_LIEUTENANT("Cadet First Lieutenant", "1LT", true, RankInsignia(3, bars = 2)),
+    CAPTAIN("Cadet Captain", "CPT", true, RankInsignia(4)),
+    MAJOR("Cadet Major", "MAJ", true, RankInsignia(4, bars = 1)),
+    FIRST_CAPTAIN("First Captain", "1CPT", true, RankInsignia(4, star = true));
+
+    val chevrons: Int get() = insignia.chevrons
 
     companion object {
-        fun of(year: ClassYear, billet: Billet?): CadetRank = when {
-            billet == Billet.FIRST_CAPTAIN -> FIRST_CAPTAIN
-            billet != null -> CAPTAIN
-            else -> when (year) {
+        fun of(year: ClassYear, billet: Billet?): CadetRank = when (billet?.role) {
+            BilletRole.CORPS_COMMANDER -> FIRST_CAPTAIN
+            BilletRole.DEPUTY_COMMANDER -> MAJOR
+            BilletRole.COMPANY_COMMANDER -> CAPTAIN
+            BilletRole.EXECUTIVE_OFFICER -> FIRST_LIEUTENANT
+            BilletRole.COMMAND_SERGEANT_MAJOR -> COMMAND_SERGEANT_MAJOR
+            BilletRole.FIRST_SERGEANT -> FIRST_SERGEANT
+            BilletRole.SQUAD_LEADER -> STAFF_SERGEANT
+            null -> when (year) {
                 ClassYear.PLEBE -> PRIVATE
                 ClassYear.YEARLING -> CORPORAL
                 ClassYear.SECOND_CLASS -> SERGEANT
@@ -149,8 +164,13 @@ data class UniformConfig(
             CadetRank.PRIVATE to RankRegalia(),
             CadetRank.CORPORAL to RankRegalia(),
             CadetRank.SERGEANT to RankRegalia(plume = Plume.BLACK),
+            CadetRank.STAFF_SERGEANT to RankRegalia(plume = Plume.BLACK),
+            CadetRank.FIRST_SERGEANT to RankRegalia(plume = Plume.BLACK, insignia = InsigniaColor.BRASS),
+            CadetRank.COMMAND_SERGEANT_MAJOR to RankRegalia(plume = Plume.BLACK, insignia = InsigniaColor.BRASS),
             CadetRank.LIEUTENANT to RankRegalia(plume = Plume.BLACK, sash = Sash.CRIMSON, insignia = InsigniaColor.BRASS),
+            CadetRank.FIRST_LIEUTENANT to RankRegalia(plume = Plume.BLACK, sash = Sash.CRIMSON, insignia = InsigniaColor.BRASS),
             CadetRank.CAPTAIN to RankRegalia(plume = Plume.WHITE, sash = Sash.CRIMSON, insignia = InsigniaColor.BRASS),
+            CadetRank.MAJOR to RankRegalia(plume = Plume.WHITE, sash = Sash.CRIMSON, insignia = InsigniaColor.BRASS),
             CadetRank.FIRST_CAPTAIN to RankRegalia(plume = Plume.CRIMSON, sash = Sash.CRIMSON, insignia = InsigniaColor.BRASS)
         )
     }

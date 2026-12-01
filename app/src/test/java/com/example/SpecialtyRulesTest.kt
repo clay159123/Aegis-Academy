@@ -17,13 +17,13 @@ import org.junit.Test
 
 class SpecialtyRulesTest {
     @Test fun `upperclassmen arrive with specialties and some plebes have declared`() {
-        val s = StarterAcademy.create(4)
+        val s = newAcademy(4)
         assertTrue(s.cadets.filter { it.classYear.ordinal >= ClassYear.SECOND_CLASS.ordinal }.all { it.specialty != null })
         assertTrue(s.cadets.none { it.classYear == ClassYear.PLEBE && it.specialty != null })
     }
 
     @Test fun `approving sets the specialty and denying clears the request`() {
-        val s0 = StarterAcademy.create(4)
+        val s0 = newAcademy(4)
         val c = s0.cadets.first { it.specialty == null }
         val s = s0.copy(cadets = s0.cadets.map { if (it.id == c.id) it.copy(declared = Specialty.SIGNALS) else it })
         val ok = (AcademyActions.approveSpecialty(s, c.id) as Outcome.Ok).state.cadet(c.id)!!
@@ -34,11 +34,11 @@ class SpecialtyRulesTest {
     }
 
     @Test fun `undeclared yearlings are flagged at year's end and can be assigned or separated`() {
-        var s = StarterAcademy.create(4)
+        var s = newAcademy(4)
         // Clear every declaration so some Yearlings are certain to reach the deadline
         s = s.copy(cadets = s.cadets.map { if (it.classYear == ClassYear.YEARLING) it.copy(specialty = null, declared = null) else it })
         repeat(24) {
-            s = AcademySimulationEngine.resolveWeek(s.copy(academy = s.academy.copy(pendingDilemmaId = null))).state
+            s = stepWeek(s.copy(academy = s.academy.copy(pendingDilemmaId = null))).state
         }
         val overdue = SpecialtyRules.overdue(s)
         assertTrue(overdue.isNotEmpty())
@@ -51,24 +51,24 @@ class SpecialtyRulesTest {
     }
 
     @Test fun `a specialty speeds growth in its own attributes`() {
-        val c = StarterAcademy.create(4).cadets.first().copy(specialty = Specialty.INFANTRY)
+        val c = newAcademy(4).cadets.first().copy(specialty = Specialty.INFANTRY)
         assertEquals(SpecialtyRules.GROWTH_BOOST, SpecialtyRules.growthBoost(c, Attribute.FITNESS), 1e-9)
         assertEquals(1.0, SpecialtyRules.growthBoost(c, Attribute.ACADEMICS), 1e-9)
     }
 
     @Test fun `a junior company commander weighs on the firsties under him`() {
-        val s0 = StarterAcademy.create(4).let { it.copy(academy = it.academy.copy(pendingDilemmaId = null)) }
+        val s0 = newAcademy(4).let { it.copy(academy = it.academy.copy(pendingDilemmaId = null)) }
         val junior = s0.cadets.filter { it.classYear == ClassYear.SECOND_CLASS && it.company.name == "ALPHA" }.maxBy { it.leadership }
-        val s1 = (AcademyActions.appoint(s0, Billet.ALPHA_CO, junior.id) as Outcome.Ok).state
+        val s1 = (AcademyActions.appoint(s0, Billet.A_CO, junior.id) as Outcome.Ok).state
         val firsties = s0.cadets.filter { it.classYear == ClassYear.FIRSTIE && it.company.name == "ALPHA" }.map { it.id }
-        val before = AcademySimulationEngine.resolveWeek(s0).state
-        val after = AcademySimulationEngine.resolveWeek(s1).state
+        val before = stepWeek(s0).state
+        val after = stepWeek(s1).state
         val avg = { st: com.example.domain.model.GameState -> firsties.mapNotNull { st.cadet(it) }.map { it.morale }.average() }
         assertTrue(avg(after) < avg(before))
     }
 
     @Test fun `specialties survive a save round trip`() {
-        val c = StarterAcademy.create(4).cadets.first().copy(specialty = Specialty.RECON, declared = Specialty.MEDICAL, specialtyOverdue = true)
+        val c = newAcademy(4).cadets.first().copy(specialty = Specialty.RECON, declared = Specialty.MEDICAL, specialtyOverdue = true)
         val back = with(com.example.data.local.AcademyRepository) { c.toEntity().toModel() }
         assertEquals(c, back)
     }
@@ -76,7 +76,7 @@ class SpecialtyRulesTest {
 
 class CounselTest {
     private fun pendingMismatch(): Pair<com.example.domain.model.GameState, com.example.domain.model.Cadet> {
-        val s0 = StarterAcademy.create(4)
+        val s0 = newAcademy(4)
         val c0 = s0.cadets.first { it.specialty == null }
         val worst = Specialty.entries.minBy { it.fit(c0) }
         val c = c0.copy(declared = worst, morale = 70.0)

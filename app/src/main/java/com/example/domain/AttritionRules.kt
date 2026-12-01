@@ -26,7 +26,7 @@ object AttritionRules {
 
     data class Week(val cadets: List<Cadet>, val departed: List<Pair<Cadet, String>>, val lines: List<ReportLine>)
 
-    fun weekly(cadets: List<Cadet>, a: AcademyState, rigor: Rigor, rng: Random): Week {
+    fun weekly(cadets: List<Cadet>, a: AcademyState, rigor: Rigor, rng: Random, steadiness: (Cadet) -> Double = { 1.0 }): Week {
         val lines = mutableListOf<ReportLine>()
         val departed = mutableListOf<Pair<Cadet, String>>()
         val infirmary = CampusRules.tier(a, Building.INFIRMARY)
@@ -56,7 +56,7 @@ object AttritionRules {
                 }
             } else {
                 val f = yearFactor(c.classYear)
-                val pressure = f * (0.013 + (62 - c.morale).coerceAtLeast(0.0) * 0.0012 + (c.fatigue - 55).coerceAtLeast(0.0) * 0.0008)
+                val pressure = steadiness(c) * f * (0.013 + (62 - c.morale).coerceAtLeast(0.0) * 0.0012 + (c.fatigue - 55).coerceAtLeast(0.0) * 0.0008)
                 val r = rng.nextDouble()
                 val reason = when {
                     r < pressure -> if (c.classYear == ClassYear.PLEBE && rng.nextInt(100) < 40) WaverReason.HOMESICK else WaverReason.PRESSURE

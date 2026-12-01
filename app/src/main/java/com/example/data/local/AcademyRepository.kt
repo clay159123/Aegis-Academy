@@ -79,6 +79,7 @@ class AcademyRepository(private val dao: AcademyDao) {
             uniformCsv = UniformCodec.encode(uniform),
             boardUsedCsv = encodeAwards(academy.boardUsed),
             boardAdjourned = academy.boardAdjourned,
+            appointmentsPending = academy.appointmentsPending,
             campusCsv = academy.campus.entries.joinToString(";") { "${it.key.name}=${it.value}" },
             classSizesCsv = academy.classSizes.entries.joinToString(";") { "${it.key}=${it.value}" },
             projectsCsv = academy.projects.joinToString(";") { "${it.building.name}=${it.toTier}:${it.weeksLeft}" },
@@ -99,6 +100,7 @@ class AcademyRepository(private val dao: AcademyDao) {
             rngSeed = rngSeed,
             boardUsed = decodeAwards(boardUsedCsv),
             boardAdjourned = boardAdjourned,
+            appointmentsPending = appointmentsPending,
             classSizes = pairs(classSizesCsv).mapNotNull { (k, v) -> (k.toIntOrNull() ?: return@mapNotNull null) to (v.toIntOrNull() ?: return@mapNotNull null) }.toMap(),
             campus = pairs(campusCsv).mapNotNull { (k, v) ->
                 val b = Building.entries.firstOrNull { it.name == k } ?: return@mapNotNull null
@@ -135,7 +137,7 @@ class AcademyRepository(private val dao: AcademyDao) {
             csv.split(";").filter { "=" in it }.map { it.substringBefore("=") to it.substringAfter("=") }
 
         fun Cadet.toEntity() = CadetEntity(
-            id, firstName, lastName, skinTone.name, faceSeed, hometown, classYear.name, company.name,
+            id, firstName, lastName, skinTone.name, faceSeed, hometown, classYear.name, company.name, squad,
             leadership, tactics, academics, fitness, discipline, morale, fatigue, potential, demerits, onProbation, lastMentoredTurn,
             encodeAwards(awards), cleanTerms, specialty?.name, declared?.name, specialtyOverdue, counseledTurn,
             wavering?.name, waverWeeks, deniedSpecialty?.name
@@ -145,7 +147,7 @@ class AcademyRepository(private val dao: AcademyDao) {
             id = id, firstName = firstName, lastName = lastName,
             skinTone = enumOr(skinToneName, SkinTone.MEDIUM),
             faceSeed = faceSeed, hometown = hometown,
-            classYear = enumOr(classYearName, ClassYear.PLEBE), company = enumOr(companyName, Company.ALPHA),
+            classYear = enumOr(classYearName, ClassYear.PLEBE), company = enumOr(companyName, Company.ALPHA), squad = squad.coerceIn(1, 2),
             leadership = leadership, tactics = tactics, academics = academics, fitness = fitness, discipline = discipline,
             morale = morale, fatigue = fatigue, potential = potential, demerits = demerits,
             onProbation = onProbation, lastMentoredTurn = lastMentoredTurn,

@@ -15,24 +15,21 @@ object StarterAcademy {
     fun create(seed: Long = System.currentTimeMillis()): GameState {
         val rng = Random(seed)
         var n = 0
-        val cadets = ClassYear.entries.flatMap { year ->
-            List(CADETS_PER_CLASS) { i ->
-                val c = CadetFactory.create(rng, "c${++n}", year, Company.entries[i % Company.entries.size])
+        // A full corps of 100, shaped by attrition: larger junior classes, smaller senior ones
+        val sizes = ChainOfCommand.classSizesAtStart()
+        val cadets = mutableListOf<com.example.domain.model.Cadet>()
+        ClassYear.entries.forEach { year ->
+            repeat(sizes.getValue(year)) { i ->
+                val (co, sq) = ChainOfCommand.placement(cadets.filter { it.classYear == year })
+                val c = CadetFactory.create(rng, "c${++n}", year, co).copy(squad = sq)
                 // Upperclassmen chose long ago; about half the Yearlings have too.
                 val settled = year.ordinal >= ClassYear.SECOND_CLASS.ordinal || (year == ClassYear.YEARLING && i % 2 == 0)
-                if (settled) c.copy(specialty = c.declared ?: SpecialtyRules.preference(c, rng), declared = null) else c
+                cadets += if (settled) c.copy(specialty = c.declared ?: SpecialtyRules.preference(c, rng), declared = null) else c
             }
-        }
-        // Seat the strongest firsties in the starting billets so the corps has leaders on day one.
-        val firsties = cadets.filter { it.classYear == ClassYear.FIRSTIE }.sortedByDescending { it.leadership }
-        val billets = mutableMapOf<Billet, String>()
-        firsties.firstOrNull()?.let { billets[Billet.FIRST_CAPTAIN] = it.id }
-        Billet.entries.filter { it.company != null }.forEach { b ->
-            firsties.firstOrNull { it.company == b.company && it.id !in billets.values }?.let { billets[b] = it.id }
         }
         return GameState(
             // The starting classes count from where they stand today; Aegis Command judges from Year 4.
-            academy = AcademyState(billets = billets, rngSeed = rng.nextLong(), classSizes = (1..4).associateWith { CADETS_PER_CLASS }),
+            academy = AcademyState(appointmentsPending = true, rngSeed = rng.nextLong(), classSizes = mapOf(1 to sizes.getValue(ClassYear.FIRSTIE), 2 to sizes.getValue(ClassYear.SECOND_CLASS), 3 to sizes.getValue(ClassYear.YEARLING), 4 to sizes.getValue(ClassYear.PLEBE))),
             curriculum = Curriculum(),
             cadets = cadets
         )

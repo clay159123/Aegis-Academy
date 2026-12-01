@@ -125,22 +125,27 @@ fun CorpsScreen(
             SpecialtyDesk(game, onApprove, onDeny, onAssign, onSeparate, onCounsel)
         }
         item {
-            StoneCard(title = "Corps Leadership") {
-                Billet.entries.forEach { b ->
-                    val holder = game.cadet(game.academy.billets[b])
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable { billetPicker = b }.padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (holder != null) CadetPortrait(holder, CadetLook.of(game, holder), 44.dp)
-                        else Spacer(Modifier.width(44.dp))
-                        Spacer(Modifier.width(10.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(b.title, style = MaterialTheme.typography.labelMedium, color = extra.brass)
-                            Text(holder?.fullName ?: "Vacant · tap to appoint", style = MaterialTheme.typography.bodyMedium,
-                                color = if (holder == null) extra.warning else MaterialTheme.colorScheme.onSurface)
+            StoneCard(title = "Chain of Command", trailing = { Pill("${game.academy.billets.size} of ${Billet.entries.size}", extra.brass) }) {
+                val sections = listOf("Corps Staff" to Billet.entries.filter { it.company == null }) +
+                    com.example.domain.model.Company.entries.map { co -> "${co.title} Company" to Billet.entries.filter { it.company == co } }
+                sections.forEach { (title, billets) ->
+                    SectionLabel(title)
+                    billets.forEach { b ->
+                        val holder = game.cadet(game.academy.billets[b])
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { billetPicker = b }.padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (holder != null) CadetPortrait(holder, CadetLook.of(game, holder), 36.dp)
+                            else Spacer(Modifier.width(36.dp))
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(if (b.squad != null) "${com.example.domain.model.Billet.squadName(b.squad)} Squad Leader" else b.role.title, style = MaterialTheme.typography.labelSmall, color = extra.brass)
+                                Text(holder?.let { "${it.fullName} · ${it.classYear.title}" } ?: "Vacant · tap to appoint", style = MaterialTheme.typography.bodySmall,
+                                    color = if (holder == null) extra.warning else MaterialTheme.colorScheme.onSurface)
+                            }
+                            if (holder != null) Text("fit ${com.example.domain.ChainOfCommand.fit(b.role, holder).roundToInt()}", style = MonoStyle)
                         }
-                        if (holder != null) Text("LDR ${holder.leadership.roundToInt()}", style = MonoStyle)
                     }
                 }
             }
@@ -223,12 +228,12 @@ private fun CadetRow(game: GameState, c: Cadet, billet: Billet?, onClick: () -> 
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(c.fullName, style = MaterialTheme.typography.titleSmall)
-                Text("${UniformRules.rankOf(game, c).title} · ${c.classYear.title} · ${c.company.title} Co.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("${UniformRules.rankOf(game, c).title} · ${c.classYear.title} · ${c.company.title} ${Billet.squadName(c.squad)} Sqd", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 2.dp)) {
                     if (c.wavering != null) Pill("Wavering", extra.negative)
                     c.specialty?.let { Pill(it.short, specialtyInk(it)) }
                     if (c.declared != null || c.specialtyOverdue) Pill(if (c.specialtyOverdue) "No specialty" else "Declared", extra.warning)
-                    billet?.let { Pill(if (it == Billet.FIRST_CAPTAIN) "First Captain" else "Co. Commander", extra.brass) }
+                    billet?.let { Pill(it.role.short, extra.brass) }
                     if (c.onProbation) Pill("Probation", extra.negative)
                     if (c.demerits >= 8) Pill("${c.demerits} demerits", extra.warning)
                     if (c.morale < 35) Pill("Low morale", extra.warning)
@@ -344,41 +349,23 @@ private fun DossierDialog(game: GameState, c: Cadet, billet: Billet?, onMentor: 
 
 @Composable
 private fun BilletPicker(game: GameState, billet: Billet, onPick: (String) -> Unit, onVacate: () -> Unit, onDismiss: () -> Unit) {
-    val candidates = AcademyActions.eligibleFor(game, billet).filter { !it.onProbation }
+    val candidates = AcademyActions.eligibleFor(game, billet)
     val current = game.academy.billets[billet]
     val billetOf = game.academy.billets.entries.associate { it.value to it.key }
+    val best = candidates.firstOrNull()?.id
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(billet.title) },
         text = {
             Column {
-                Text(
-                    if (billet == Billet.FIRST_CAPTAIN) "Leads the whole corps. Their leadership lifts corps morale and honor."
-                    else "Leads ${billet.company?.title} Company. Their leadership lifts the company's morale.",
-                    style = MaterialTheme.typography.bodySmall
-                )
+                Text(roleBlurb(billet.role), style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.height(8.dp))
-                LazyColumn(Modifier.heightIn(max = 380.dp)) {
+                LazyColumn(Modifier.heightIn(max = 420.dp)) {
                     items(candidates, key = { it.id }) { c ->
-                        Row(
-                            Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable { onPick(c.id) }.padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            CadetPortrait(c, CadetLook.of(game, c), 40.dp, framed = false)
-                            Spacer(Modifier.width(10.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(c.fullName + if (c.id == current) " (current)" else "", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                                val other = billetOf[c.id]?.takeIf { it != billet }
-                                Text("${c.classYear.title} · ${c.company.title}" + (other?.let { " · now ${it.title}" } ?: ""),
-                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                if (c.classYear == ClassYear.SECOND_CLASS) Text("Junior: less authority, and the Firsties under him resent it",
-                                    style = MaterialTheme.typography.labelSmall, color = LocalAcademyColors.current.warning)
-                            }
-                            Text("LDR ${c.leadership.roundToInt()}", style = MonoStyle)
-                        }
+                        CandidateRow(game, billet, c, billetOf[c.id]?.takeIf { it != billet }, isRecommended = c.id == best, selected = c.id == current) { onPick(c.id) }
                     }
                 }
-                if (candidates.isEmpty()) Text("No eligible firsties or second classmen.", style = MaterialTheme.typography.bodyMedium)
+                if (candidates.isEmpty()) Text("No eligible cadet.", style = MaterialTheme.typography.bodyMedium)
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },

@@ -154,7 +154,7 @@ fun CommandScreen(
             if (vacant.isNotEmpty()) item {
                 StoneCard(title = "Vacant Billets") {
                     Text(
-                        "${vacant.joinToString { it.title }} ${if (vacant.size == 1) "is" else "are"} unfilled. Leaderless companies lose morale every week.",
+                        "${vacant.size} ${if (vacant.size == 1) "billet is" else "billets are"} unfilled, including the ${vacant.first().title}. Units without leaders lose morale every week.",
                         style = MaterialTheme.typography.bodyMedium
                     )
                     TextButton(onClick = onOpenCorps) { Text("Appoint leaders") }
@@ -205,6 +205,7 @@ fun CommandScreen(
             ) {
                 Text(
                     when {
+                        a.appointmentsPending -> "Make the year's appointments"
                         pending != null -> "Settle the decision on your desk"
                         boardOpen -> "Convene the Awards Board"
                         else -> advanceLabel(a)

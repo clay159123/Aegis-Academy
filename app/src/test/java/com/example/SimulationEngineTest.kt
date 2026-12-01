@@ -21,7 +21,7 @@ import org.junit.Test
 
 class SimulationEngineTest {
 
-    private fun fresh(seed: Long = 42L) = StarterAcademy.create(seed)
+    private fun fresh(seed: Long = 42L) = newAcademy(seed)
 
     /** Advances, settling any dilemma with its first affordable free option. */
     private fun play(s0: GameState, weeks: Int): GameState {
@@ -32,28 +32,34 @@ class SimulationEngineTest {
                 val idx = d.dilemma.choices.indexOfFirst { it.cost == 0 }
                 s = (AcademyActions.resolveDilemma(s, idx) as AcademyActions.Outcome.Ok).state
             }
-            s = AcademySimulationEngine.resolveWeek(s).state
+            s = stepWeek(s).state
         }
         return s
     }
 
-    @Test fun `starter academy has four full classes and seated billets`() {
+    @Test fun `a new career is a full corps of 100 awaiting its first appointments`() {
+        val raw = com.example.domain.StarterAcademy.create(42)
+        assertEquals(com.example.domain.ChainOfCommand.MAX_CORPS, raw.cadets.size)
+        assertTrue(raw.academy.appointmentsPending)
+        assertTrue(raw.academy.billets.isEmpty())
+        assertTrue(AcademyActions.advanceBlocker(raw) != null)
         val s = fresh()
-        ClassYear.entries.forEach { y -> assertEquals(StarterAcademy.CADETS_PER_CLASS, s.cadets.count { it.classYear == y }) }
         assertEquals(Billet.entries.size, s.academy.billets.size)
+        // Every squad has members to lead
+        com.example.domain.model.Company.entries.forEach { co -> (1..2).forEach { sq -> assertTrue(s.cadets.count { it.company == co && it.squad == sq } >= 10) } }
         assertEquals(1, s.academy.turn)
     }
 
     @Test fun `same seed resolves to the same week`() {
-        val a = AcademySimulationEngine.resolveWeek(fresh(7)).state
-        val b = AcademySimulationEngine.resolveWeek(fresh(7)).state
+        val a = stepWeek(fresh(7)).state
+        val b = stepWeek(fresh(7)).state
         assertEquals(a, b)
     }
 
     @Test fun `week advances and treasury follows the ledger`() {
         val s = fresh()
         val ledger = AcademySimulationEngine.ledger(s)
-        val next = AcademySimulationEngine.resolveWeek(s).state
+        val next = stepWeek(s).state
         assertEquals(2, next.academy.week)
         assertEquals(s.academy.treasury + ledger.net, next.academy.treasury)
     }
@@ -63,7 +69,7 @@ class SimulationEngineTest {
         Pillar.entries.forEach { s = AcademyActions.setHours(s, it, 0) }
         s = AcademyActions.setHours(s, Pillar.PHYSICAL_READINESS, 10)
         val before = s.cadets.associate { it.id to it }
-        val after = AcademySimulationEngine.resolveWeek(s).state
+        val after = stepWeek(s).state
         after.cadets.forEach { c ->
             val b = before[c.id] ?: return@forEach
             assertTrue(c.fitness > b.fitness)
@@ -100,11 +106,17 @@ class SimulationEngineTest {
     @Test fun `plebes cannot hold billets and one cadet holds one billet`() {
         val s = fresh()
         val plebe = s.cadets.first { it.classYear == ClassYear.PLEBE }
-        assertTrue(AcademyActions.appoint(s, Billet.FIRST_CAPTAIN, plebe.id) is AcademyActions.Outcome.Refused)
-        val co = s.academy.billets.getValue(Billet.ALPHA_CO)
-        val r = AcademyActions.appoint(s, Billet.FIRST_CAPTAIN, co) as AcademyActions.Outcome.Ok
-        assertEquals(co, r.state.academy.billets[Billet.FIRST_CAPTAIN])
-        assertNull(r.state.academy.billets[Billet.ALPHA_CO])
+        assertTrue(AcademyActions.appoint(s, Billet.CORPS_COMMANDER, plebe.id) is AcademyActions.Outcome.Refused)
+        // The corps commander must be a Firstie
+        val second = s.cadets.first { it.classYear == ClassYear.SECOND_CLASS && !it.onProbation }
+        assertTrue(AcademyActions.appoint(s, Billet.CORPS_COMMANDER, second.id) is AcademyActions.Outcome.Refused)
+        // Squad leaders must belong to the squad
+        val outsider = s.cadets.first { it.classYear == ClassYear.YEARLING && !(it.company == com.example.domain.model.Company.ALPHA && it.squad == 1) }
+        assertTrue(AcademyActions.appoint(s, Billet.A_SQ1, outsider.id) is AcademyActions.Outcome.Refused)
+        val co = s.academy.billets.getValue(Billet.A_CO)
+        val r = AcademyActions.appoint(s, Billet.CORPS_COMMANDER, co) as AcademyActions.Outcome.Ok
+        assertEquals(co, r.state.academy.billets[Billet.CORPS_COMMANDER])
+        assertNull(r.state.academy.billets[Billet.A_CO])
     }
 
     @Test fun `fall rolls into spring after week twelve`() {
@@ -124,12 +136,16 @@ class SimulationEngineTest {
         assertEquals(1, s.alumni.count { it.classRank == 1 })
         assertTrue(s.cadets.none { c -> s.alumni.any { it.id.endsWith("_" + c.id) } })
         assertTrue(s.cadets.count { it.classYear == ClassYear.PLEBE } >= 12)
+        assertTrue(s.cadets.size <= com.example.domain.ChainOfCommand.MAX_CORPS)
         // Ids stay unique after intake
         assertEquals(s.cadets.size, s.cadets.map { it.id }.toSet().size)
-        // Billets no longer point at graduates, and acting leaders fill them
-        assertTrue(s.academy.billets.values.all { id -> s.cadets.any { it.id == id } })
-        assertEquals(Billet.entries.size, s.academy.billets.size)
-        assertTrue(s.academy.billets.values.all { id -> s.cadet(id)!!.classYear == ClassYear.FIRSTIE })
+        // The chain of command stands down; the Appointments Board fills it anew
+        assertTrue(s.academy.appointmentsPending)
+        assertTrue(s.academy.billets.isEmpty())
+        val next = s.appointed()
+        assertEquals(Billet.entries.size, next.academy.billets.size)
+        assertTrue(next.academy.billets.all { (b, id) -> com.example.domain.ChainOfCommand.eligible(b, next.cadet(id)!!) })
+        assertEquals(next.academy.billets.size, next.academy.billets.values.toSet().size)
     }
 
     @Test fun `cadets grow over a year`() {

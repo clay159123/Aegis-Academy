@@ -22,11 +22,11 @@ class RepositoryTest {
         val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(), AcademyDatabase::class.java)
             .allowMainThreadQueries().build()
         val repo = AcademyRepository(db.dao())
-        var s = StarterAcademy.create(5)
+        var s = newAcademy(5)
         var last: com.example.domain.model.WeeklyReport? = null
         repeat(26) {
             if (s.academy.pendingDilemmaId != null) s = (AcademyActions.resolveDilemma(s, 0) as? AcademyActions.Outcome.Ok)?.state ?: s
-            val r = AcademySimulationEngine.resolveWeek(s)
+            val r = stepWeek(s)
             s = r.state; last = r.report
             repo.save(s, r.report)
         }

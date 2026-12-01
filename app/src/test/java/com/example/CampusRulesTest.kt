@@ -15,15 +15,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CampusRulesTest {
-    private fun rich(): GameState = StarterAcademy.create(5).let { it.copy(academy = it.academy.copy(treasury = 2_000_000, pendingDilemmaId = null)) }
+    private fun rich(): GameState = newAcademy(5).let { it.copy(academy = it.academy.copy(treasury = 2_000_000, pendingDilemmaId = null)) }
     private fun weeks(s0: GameState, n: Int): GameState {
         var s = s0
-        repeat(n) { s = AcademySimulationEngine.resolveWeek(s.copy(academy = s.academy.copy(pendingDilemmaId = null))).state }
+        repeat(n) { s = stepWeek(s.copy(academy = s.academy.copy(pendingDilemmaId = null))).state }
         return s
     }
 
     @Test fun `six buildings stand at the start and five are empty lots`() {
-        val a = StarterAcademy.create(1).academy
+        val a = newAcademy(1).academy
         assertEquals(6, Building.entries.count { CampusRules.tier(a, it) == 1 })
         assertEquals(5, Building.entries.count { CampusRules.tier(a, it) == 0 })
         assertEquals(0, CampusRules.weeklyUpkeep(a))
@@ -100,7 +100,7 @@ class CampusRulesTest {
     }
 
     @Test fun `testing grants add resources`() {
-        val s = StarterAcademy.create(1)
+        val s = newAcademy(1)
         assertEquals(s.academy.treasury + AcademyActions.GRANT_TREASURY, AcademyActions.grantTreasury(s).academy.treasury)
         assertEquals(s.academy.prestige + AcademyActions.GRANT_PRESTIGE, AcademyActions.grantPrestige(s).academy.prestige)
     }

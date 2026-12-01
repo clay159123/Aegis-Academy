@@ -47,10 +47,10 @@ class ScreenshotTest {
     }
 
     private fun midgame(): GameState {
-        var s = StarterAcademy.create(42)
+        var s = newAcademy(42)
         repeat(30) {
             if (s.academy.pendingDilemmaId != null) s = (AcademyActions.resolveDilemma(s, 0) as? AcademyActions.Outcome.Ok)?.state ?: s
-            s = AcademySimulationEngine.resolveWeek(s).state
+            s = stepWeek(s).state
         }
         return s
     }
@@ -63,10 +63,10 @@ class ScreenshotTest {
         val s = midgame()
         shoot("command_dark", dark = true) { CommandScreen(s, emptyList(), PaddingValues(), {}, {}, {}, {}, {}, {}) }
     }
-    @Test fun academics() { shoot("academics") { AcademicsScreen(StarterAcademy.create(42), PaddingValues(), { _, _ -> }, {}) } }
-    @Test fun corps() { shoot("corps") { CorpsScreen(StarterAcademy.create(42), PaddingValues(), { _, _ -> }, { _, _ -> }, {}) } }
+    @Test fun academics() { shoot("academics") { AcademicsScreen(newAcademy(42), PaddingValues(), { _, _ -> }, {}) } }
+    @Test fun corps() { shoot("corps") { CorpsScreen(newAcademy(42), PaddingValues(), { _, _ -> }, { _, _ -> }, {}) } }
     @Test fun portraits() {
-        val s = StarterAcademy.create(42)
+        val s = newAcademy(42)
         shoot("portraits") {
             androidx.compose.foundation.layout.FlowRow {
                 listOf(0, 1, 2, 3, 20, 21, 36, 37, 50, 51, 60, 62).map { s.cadets[it] }.forEach { com.example.ui.components.CadetPortrait(it, com.example.ui.components.CadetLook.of(s, it), androidx.compose.ui.unit.Dp(130f)) }
@@ -74,10 +74,10 @@ class ScreenshotTest {
         }
     }
     @Test fun awards() {
-        var s = StarterAcademy.create(42)
+        var s = newAcademy(42)
         repeat(26) {
             if (s.academy.pendingDilemmaId != null) s = (com.example.domain.AcademyActions.resolveDilemma(s, 0) as? com.example.domain.AcademyActions.Outcome.Ok)?.state ?: s
-            s = AcademySimulationEngine.resolveWeek(s).state
+            s = stepWeek(s).state
         }
         val c = s.cadets.first { it.awards.isNotEmpty() }
         s = s.copy(academy = s.academy.copy(reviews = listOf(com.example.domain.model.AwardReview(c.id, c.awards.keys.first(), "11 demerits this term"))))
@@ -85,10 +85,10 @@ class ScreenshotTest {
         shoot("awards") { com.example.ui.screens.AwardsScreen(s, PaddingValues(), { _, _ -> }, { _, _ -> }) }
     }
     private fun campusAt(tiers: (com.example.domain.model.Building) -> Int, sem: com.example.domain.model.Semester, projects: List<com.example.domain.model.Project> = emptyList()): com.example.domain.model.GameState {
-        val s = StarterAcademy.create(42)
+        val s = newAcademy(42)
         return s.copy(academy = s.academy.copy(semester = sem, campus = com.example.domain.model.Building.entries.associateWith(tiers), projects = projects))
     }
-    @Test fun campusStart() { shoot("campus_start") { com.example.ui.screens.CampusMap(StarterAcademy.create(42)) {} } }
+    @Test fun campusStart() { shoot("campus_start") { com.example.ui.screens.CampusMap(newAcademy(42)) {} } }
     @Test fun campusMid() {
         val s = campusAt({ b -> when (b) { B.SUPERINTENDENTS_HALL, B.ACADEMIC_HALL, B.PARADE_PLAIN -> 3; B.TACTICS_CENTER, B.GYMNASIUM -> 1; B.INFIRMARY, B.HERITAGE_HALL -> 0; else -> 2 } },
             com.example.domain.model.Semester.SPRING, listOf(com.example.domain.model.Project(B.INFIRMARY, 1, 1), com.example.domain.model.Project(B.MESS_HALL, 3, 4)))
@@ -98,10 +98,10 @@ class ScreenshotTest {
     @Test fun campusT2() { shoot("campus_t2") { com.example.ui.screens.CampusMap(campusAt({ 2 }, com.example.domain.model.Semester.FALL)) {} } }
     @Test fun campusT3() { shoot("campus_t3") { com.example.ui.screens.CampusMap(campusAt({ 3 }, com.example.domain.model.Semester.SPRING)) {} } }
     @Test fun campusFull() { shoot("campus_full") { com.example.ui.screens.CampusMap(campusAt({ 4 }, com.example.domain.model.Semester.FALL)) {} } }
-    @Test fun studio() { shoot("studio") { com.example.ui.screens.UniformStudioScreen(StarterAcademy.create(42), PaddingValues()) {} } }
+    @Test fun studio() { shoot("studio") { com.example.ui.screens.UniformStudioScreen(newAcademy(42), PaddingValues()) {} } }
     @Test fun studioField() {
         // Field preview: flip the default mode by rendering figures directly
-        val s = StarterAcademy.create(42)
+        val s = newAcademy(42)
         shoot("figures_field") {
             androidx.compose.foundation.layout.FlowRow {
                 com.example.domain.model.CadetRank.entries.forEach { r ->
@@ -112,7 +112,7 @@ class ScreenshotTest {
         }
     }
     @Test fun figuresParade() {
-        val s = StarterAcademy.create(42)
+        val s = newAcademy(42)
         shoot("figures_parade") {
             androidx.compose.foundation.layout.FlowRow {
                 com.example.domain.model.CadetRank.entries.forEach { r ->
@@ -123,7 +123,7 @@ class ScreenshotTest {
         }
     }
     @Test fun variants() {
-        val s = StarterAcademy.create(42)
+        val s = newAcademy(42)
         val m = com.example.domain.model.UniformConfig()
         val looks = listOf(
             m.copy(headgear = com.example.domain.model.Headgear.KEPI, coat = com.example.domain.model.CoatColor.GRANITE, trim = com.example.domain.model.TrimColor.CRIMSON, trousers = com.example.domain.model.Trousers.GRAY_CRIMSON_STRIPE),
@@ -140,7 +140,7 @@ class ScreenshotTest {
         }
     }
     @Test fun decorated() {
-        val s = StarterAcademy.create(42)
+        val s = newAcademy(42)
 
         val sets = listOf(
             mapOf(A.DEANS_LIST to 1, A.MARKSMANSHIP to 1),
@@ -159,7 +159,7 @@ class ScreenshotTest {
         }
     }
     @Test fun specialties() {
-        val s = StarterAcademy.create(42)
+        val s = newAcademy(42)
         val SP = com.example.domain.model.Specialty.entries
         shoot("specialties") {
             androidx.compose.foundation.layout.FlowRow {
@@ -170,7 +170,7 @@ class ScreenshotTest {
         }
     }
     @Test fun wavering() {
-        val s0 = StarterAcademy.create(42)
+        val s0 = newAcademy(42)
         val ids = s0.cadets.filter { it.classYear == com.example.domain.model.ClassYear.PLEBE }.take(2).map { it.id }
         val s = s0.copy(cadets = s0.cadets.map {
             when (it.id) {
@@ -182,17 +182,26 @@ class ScreenshotTest {
         shoot("wavering") { CorpsScreen(s, PaddingValues(), { _, _ -> }, { _, _ -> }, {}) }
     }
     @Test fun companyPhoto() {
-        var s = StarterAcademy.create(42)
-        repeat(26) { s = AcademySimulationEngine.resolveWeek(s.copy(academy = s.academy.copy(pendingDilemmaId = null))).state }
+        var s = newAcademy(42)
+        repeat(26) { s = stepWeek(s.copy(academy = s.academy.copy(pendingDilemmaId = null))).state }
         shoot("company_photo") { com.example.ui.components.CompanyPhoto(s, com.example.domain.model.Company.BRAVO) }
     }
+    @Test fun ranks() {
+        val s = newAcademy(42)
+        shoot("ranks") {
+            androidx.compose.foundation.layout.FlowRow {
+                com.example.domain.model.CadetRank.entries.forEach { r -> com.example.ui.components.CadetFigure(s.cadets[r.ordinal * 7], com.example.ui.components.CadetLook(s.uniform, r), androidx.compose.ui.unit.Dp(130f)) }
+                com.example.domain.model.CadetRank.entries.forEach { r -> com.example.ui.components.CadetFigure(s.cadets[r.ordinal * 7], com.example.ui.components.CadetLook(s.uniform, r, com.example.domain.model.UniformMode.FIELD), androidx.compose.ui.unit.Dp(130f)) }
+            }
+        }
+    }
     @Test fun briefing() {
-        var s = StarterAcademy.create(42)
-        var r = AcademySimulationEngine.resolveWeek(s)
+        var s = newAcademy(42)
+        var r = stepWeek(s)
         repeat(23) {
             s = r.state
             if (s.academy.pendingDilemmaId != null) s = (AcademyActions.resolveDilemma(s, 0) as? AcademyActions.Outcome.Ok)?.state ?: s
-            r = AcademySimulationEngine.resolveWeek(s)
+            r = stepWeek(s)
         }
         shoot("briefing") { BriefingDialog(r.report) {} }
     }
