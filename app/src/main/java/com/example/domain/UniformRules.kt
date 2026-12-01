@@ -9,6 +9,12 @@ import com.example.domain.model.Plume
 import com.example.domain.model.RankRegalia
 import com.example.domain.model.Sash
 import com.example.domain.model.UniformConfig
+import com.example.domain.model.UniformOption
+import com.example.domain.model.CoatColor
+import com.example.domain.model.TrimColor
+import com.example.domain.model.ButtonStyle
+import com.example.domain.model.Trousers
+import com.example.domain.model.FieldCover
 import kotlin.math.roundToInt
 
 /**
@@ -30,7 +36,20 @@ object UniformRules {
 
     fun costPerCadet(u: UniformConfig, rank: CadetRank): Int = u.academyOptions.sumOf { it.cost } + regaliaCost(u.regalia(rank))
 
-    fun weeklyCost(state: GameState): Int = state.cadets.sumOf { costPerCadet(state.uniform, rankOf(state, it)) }
+    fun weeklyCost(state: GameState): Int =
+        (state.cadets.sumOf { costPerCadet(state.uniform, rankOf(state, it)) } * CampusRules.uniformBillFactor(state.academy)).roundToInt()
+
+    /** Quartermaster & Tailor tier needed to issue an option. */
+    fun qmTierFor(o: UniformOption): Int = when (o) {
+        CoatColor.GRANITE, TrimColor.CRIMSON, ButtonStyle.AEGIS_CREST, Trousers.GRAY_CRIMSON_STRIPE -> 2
+        CoatColor.MIDNIGHT, TrimColor.BRASS, ButtonStyle.SILVER, Trousers.WHITE, FieldCover.HELMET -> 3
+        Plume.BRASS, Sash.BRASS -> 4
+        else -> 1
+    }
+
+    /** The first option in [u] the Quartermaster can't yet issue, if any. */
+    fun lockedOption(u: UniformConfig, qmTier: Int): UniformOption? =
+        (u.academyOptions + u.ranks.values.flatMap { listOf(it.plume, it.sash, it.insignia) }).firstOrNull { qmTierFor(it) > qmTier }
 
     /** How much a rank's regalia sets it apart: plume 1, sash 2, sabre 1, colored insignia 1. */
     fun distinction(r: RankRegalia): Int =

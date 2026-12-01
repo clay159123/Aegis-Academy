@@ -27,7 +27,13 @@ object AcademyActions {
         return state.copy(curriculum = state.curriculum.copy(hours = state.curriculum.hours + (pillar to allowed)))
     }
 
-    fun setUniform(state: GameState, u: com.example.domain.model.UniformConfig): GameState = state.copy(uniform = u)
+    fun setUniform(state: GameState, u: com.example.domain.model.UniformConfig): Outcome {
+        val locked = UniformRules.lockedOption(u, CampusRules.qmTier(state.academy))
+        if (locked != null) return Outcome.Refused("${locked.title} needs the Quartermaster & Tailor at Tier ${UniformRules.qmTierFor(locked)}.")
+        return Outcome.Ok(state.copy(uniform = u), "Uniform orders issued.")
+    }
+
+    fun build(state: GameState, b: com.example.domain.model.Building): Outcome = CampusRules.start(state, b)
 
     fun setRigor(state: GameState, rigor: Rigor): GameState = state.copy(curriculum = state.curriculum.copy(rigor = rigor))
 

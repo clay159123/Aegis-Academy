@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Castle
 import androidx.compose.material.icons.filled.MilitaryTech
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material3.CircularProgressIndicator
@@ -44,6 +45,7 @@ import com.example.ui.screens.AcademicsScreen
 import com.example.ui.screens.BriefingDialog
 import com.example.ui.screens.CommandScreen
 import com.example.ui.screens.CorpsScreen
+import com.example.ui.screens.CampusScreen
 import com.example.ui.screens.RegaliaPage
 import com.example.ui.screens.RegaliaScreen
 import com.example.ui.theme.AegisAcademyTheme
@@ -61,6 +63,7 @@ class MainActivity : ComponentActivity() {
 
 private enum class Tab(val title: String, val icon: ImageVector) {
     COMMAND("Command", Icons.Filled.AccountBalance),
+    CAMPUS("Campus", Icons.Filled.Castle),
     ACADEMICS("Academics", Icons.AutoMirrored.Filled.MenuBook),
     CORPS("Corps", Icons.Filled.Groups),
     REGALIA("Regalia", Icons.Filled.MilitaryTech)
@@ -123,6 +126,7 @@ fun AcademyApp(vm: AcademyViewModel) {
                 onOpenAwards = { tab = Tab.REGALIA; regaliaPage = RegaliaPage.AWARDS },
                 onNewCareer = vm::startNewCareer
             )
+            Tab.CAMPUS -> CampusScreen(game, padding, onBuild = vm::build)
             Tab.ACADEMICS -> AcademicsScreen(game, padding, onSetHours = vm::setHours, onSetRigor = vm::setRigor)
             Tab.CORPS -> CorpsScreen(game, padding, onMentor = vm::mentor, onAppoint = vm::appoint, onVacate = vm::vacate)
             Tab.REGALIA -> RegaliaScreen(

@@ -172,7 +172,10 @@ data class AcademyState(
     /** Board awards conferred this academic year. */
     val boardUsed: Map<Award, Int> = emptyMap(),
     /** Awards called into question, awaiting the Commandant's decision. */
-    val reviews: List<AwardReview> = emptyList()
+    val reviews: List<AwardReview> = emptyList(),
+    /** Building tiers that differ from where they started (see [Building.startTier]). */
+    val campus: Map<Building, Int> = emptyMap(),
+    val projects: List<Project> = emptyList()
 ) {
     /** A running week counter across the whole career (1-based). */
     val turn: Int get() = (year - 1) * WEEKS_PER_YEAR + (if (semester == Semester.SPRING) WEEKS_PER_SEMESTER else 0) + week

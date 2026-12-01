@@ -290,6 +290,7 @@ private fun LedgerCard(game: GameState) {
         row("Cadet upkeep (${game.cadets.size})", -l.upkeep)
         row("Curriculum (${game.curriculum.totalHours} h, ${game.curriculum.rigor.title})", -l.curriculum)
         row("Uniforms & regalia", -l.uniforms)
+        if (l.campus > 0) row("Campus upkeep", -l.campus)
         Box(Modifier.padding(vertical = 4.dp).fillMaxWidth().height(1.dp).background(extra.stoneLine))
         Row(Modifier.fillMaxWidth()) {
             Text("Net per week", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
