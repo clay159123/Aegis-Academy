@@ -29,6 +29,10 @@ object AwardRules {
 
     // ---------- Board awards ----------
 
+    /** The Awards Board sits once a year, in the last week of the Spring term, before Commissioning. */
+    fun boardInSession(a: AcademyState): Boolean =
+        a.semester == com.example.domain.model.Semester.SPRING && a.week == AcademyState.WEEKS_PER_SEMESTER && !a.boardAdjourned
+
     fun allotment(a: AcademyState, award: Award): Int = award.annualMax + CampusRules.extraBoardAllotment(a, award)
 
     fun remaining(a: AcademyState, award: Award): Int = (allotment(a, award) - (a.boardUsed[award] ?: 0)).coerceAtLeast(0)

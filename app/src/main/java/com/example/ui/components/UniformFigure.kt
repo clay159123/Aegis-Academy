@@ -37,11 +37,18 @@ data class CadetLook(
     val rank: CadetRank,
     val mode: UniformMode = UniformMode.PARADE,
     val headgear: Boolean = true,
-    val specialty: com.example.domain.model.Specialty? = null
+    val specialty: com.example.domain.model.Specialty? = null,
+    /** Company letter worn on the shoulder boards. */
+    val company: com.example.domain.model.Company? = null,
+    /** Corps staff (Commander, Deputy, Command Sergeant Major): gold shoulder boards and a gold aiguillette. */
+    val corpsStaff: Boolean = false
 ) {
     companion object {
-        fun of(state: GameState, c: Cadet, mode: UniformMode = UniformMode.PARADE) =
-            CadetLook(state.uniform, UniformRules.rankOf(state, c), mode, specialty = c.specialty)
+        fun of(state: GameState, c: Cadet, mode: UniformMode = UniformMode.PARADE): CadetLook {
+            val billet = state.academy.billets.entries.firstOrNull { it.value == c.id }?.key
+            return CadetLook(state.uniform, UniformRules.rankOf(state, c), mode, specialty = c.specialty,
+                company = c.company, corpsStaff = billet != null && billet.company == null)
+        }
     }
 }
 
@@ -211,19 +218,7 @@ private fun DrawScope.drawParadeDetails(box: Rect, cadet: Cadet, look: CadetLook
     for (left in listOf(true, false)) {
         val cx = if (left) 0.205f else 0.795f
         val tilt = if (left) 0.012f else -0.012f
-        repeat(look.rank.chevrons) { i ->
-            val cy = 0.265f + i * 0.016f
-            val p = Path().apply {
-                moveTo(x(cx - 0.045f + tilt), y(cy)); lineTo(x(cx + tilt), y(cy + 0.016f)); lineTo(x(cx + 0.045f + tilt), y(cy))
-            }
-            drawPath(p, insignia, style = Stroke(W * 0.014f))
-        }
-        val below = 0.265f + look.rank.chevrons * 0.016f + 0.006f
-        when (look.rank) {
-            CadetRank.LIEUTENANT -> drawLine(insignia, Offset(x(cx - 0.04f + tilt), y(below + 0.008f)), Offset(x(cx + 0.04f + tilt), y(below + 0.008f)), strokeWidth = W * 0.014f)
-            CadetRank.FIRST_CAPTAIN -> drawStar(Offset(x(cx + tilt), y(0.252f)), W * 0.022f, insignia)
-            else -> Unit
-        }
+        drawRankMark(x(cx + tilt), y(if (look.rank.insignia.star) 0.25f else 0.262f), W * 0.045f, H * 0.016f, W * 0.014f, insignia, look.rank.insignia)
     }
     // Service hashmarks on the left cuff: one per year completed
     repeat(cadet.classYear.stripes) { i ->
@@ -250,6 +245,7 @@ private fun DrawScope.drawParadeDetails(box: Rect, cadet: Cadet, look: CadetLook
         drawButton(Offset(x(pcx), y(0.279f)), W * 0.011f, button, false)
     }
 
+    drawShoulderBoards(box, look, trim)
     drawParadeAwards(box, cadet)
     // Shoulder cord on the cadet's right shoulder (viewer's left), braided in the branch colors
     if (sp != null && u.specialtyMark == com.example.domain.model.SpecialtyMark.BRASS_AND_CORD) {
@@ -322,17 +318,10 @@ private fun DrawScope.drawFieldDetails(box: Rect, look: CadetLook) {
     drawRect(tabFill, Offset(x(0.458f), y(tabTop)), Size(W * 0.084f, H * tabH))
     drawRect(Color.Black.copy(alpha = 0.22f), Offset(x(0.458f), y(tabTop)), Size(W * 0.084f, H * tabH), style = Stroke(W * 0.003f))
     val n = look.rank.chevrons
-    val extraMark = look.rank == CadetRank.LIEUTENANT || look.rank == CadetRank.FIRST_CAPTAIN
-    val step = 0.0095f
-    val stackH = (n - 1).coerceAtLeast(0) * step + 0.008f + if (extraMark) 0.011f else 0f
-    var cy = tabTop + (tabH - stackH) / 2f + if (look.rank == CadetRank.FIRST_CAPTAIN) 0.011f else 0f
-    if (look.rank == CadetRank.FIRST_CAPTAIN) drawStar(Offset(x(0.5f), y(cy - 0.007f)), W * 0.012f, ink)
-    repeat(n) {
-        val p = Path().apply { moveTo(x(0.468f), y(cy)); lineTo(x(0.5f), y(cy + 0.008f)); lineTo(x(0.532f), y(cy)) }
-        drawPath(p, ink, style = Stroke(W * 0.01f))
-        cy += step
-    }
-    if (look.rank == CadetRank.LIEUTENANT) drawLine(ink, Offset(x(0.47f), y(cy + 0.004f)), Offset(x(0.53f), y(cy + 0.004f)), strokeWidth = W * 0.01f)
+    val ins = look.rank.insignia
+    val units = ins.chevrons + ins.rockers + ins.bars + (if (ins.diamond) 0.9f else 0f) + (if (ins.star) 1f else 0f)
+    val step = minOf(0.0095f, (tabH - 0.012f) / units.coerceAtLeast(1f))
+    if (n > 0) drawRankMark(x(0.5f), y(tabTop + (tabH - step * units) / 2f), W * 0.032f, H * step, W * 0.009f, ink, ins)
     if (n == 0) {
         // Cadet Private: the academy disc
         drawCircle(ink, radius = W * 0.014f, center = Offset(x(0.5f), y(tabTop + tabH / 2)), style = Stroke(W * 0.006f))
@@ -614,6 +603,80 @@ fun DrawScope.drawEmblem(c: Offset, r: Float, e: com.example.domain.model.Emblem
         com.example.domain.model.Emblem.ARROWHEAD -> {
             val p = Path().apply { moveTo(c.x, c.y - r); lineTo(c.x + r * 0.75f, c.y + r * 0.8f); lineTo(c.x, c.y + r * 0.4f); lineTo(c.x - r * 0.75f, c.y + r * 0.8f); close() }
             drawPath(p, color)
+        }
+    }
+}
+
+/**
+ * Rank insignia stacked from [top]: a star above, then chevrons, a diamond, rockers (curved) and bars.
+ * [halfW] is half a chevron's width; [step] the spacing between marks.
+ */
+fun DrawScope.drawRankMark(cx: Float, top: Float, halfW: Float, step: Float, stroke: Float, color: Color, ins: com.example.domain.model.RankInsignia) {
+    var y = top
+    if (ins.star) { drawStar(Offset(cx, y + step * 0.45f), halfW * 0.5f, color); y += step * 1.0f }
+    repeat(ins.chevrons) {
+        val p = Path().apply { moveTo(cx - halfW, y); lineTo(cx, y + step); lineTo(cx + halfW, y) }
+        drawPath(p, color, style = Stroke(stroke))
+        y += step
+    }
+    if (ins.diamond) {
+        val d = step * 0.55f
+        val p = Path().apply { moveTo(cx, y + step * 0.1f); lineTo(cx + d * 0.7f, y + step * 0.1f + d); lineTo(cx, y + step * 0.1f + d * 2); lineTo(cx - d * 0.7f, y + step * 0.1f + d); close() }
+        drawPath(p, color)
+        y += step * 0.9f + d
+    }
+    repeat(ins.rockers) {
+        val p = Path().apply { moveTo(cx - halfW, y + step * 0.2f); quadraticTo(cx, y + step * 1.2f, cx + halfW, y + step * 0.2f) }
+        drawPath(p, color, style = Stroke(stroke))
+        y += step
+    }
+    repeat(ins.bars) {
+        drawLine(color, Offset(cx - halfW * 0.9f, y + step * 0.6f), Offset(cx + halfW * 0.9f, y + step * 0.6f), strokeWidth = stroke)
+        y += step
+    }
+}
+
+private val Gold = Color(0xFFE2B649)
+private val GoldDark = Color(0xFFA77B22)
+
+/**
+ * Shoulder boards along the top of each shoulder in the company's color. Corps staff wear gold boards and a
+ * gold aiguillette looped from the left shoulder (viewer's right).
+ */
+private fun DrawScope.drawShoulderBoards(box: Rect, look: CadetLook, trim: Color) {
+    val W = box.width; val H = box.height
+    fun x(f: Float) = box.left + W * f
+    fun y(f: Float) = box.top + H * f
+    val board = when {
+        look.corpsStaff -> Gold
+        look.company != null -> Color(look.company.color)
+        else -> trim
+    }
+    val edge = if (look.corpsStaff) GoldDark else Color.Black.copy(alpha = 0.35f)
+    for (side in listOf(-1f, 1f)) {
+        fun sx(f: Float) = x(0.5f + side * (f - 0.5f))
+        val p = Path().apply {
+            moveTo(sx(0.245f), y(0.209f)); lineTo(sx(0.385f), y(0.193f))
+            lineTo(sx(0.39f), y(0.203f)); lineTo(sx(0.25f), y(0.220f)); close()
+        }
+        drawPath(p, board)
+        drawPath(p, edge, style = Stroke(W * 0.003f))
+        drawCircle(if (look.corpsStaff) GoldDark else Brass, radius = W * 0.007f, center = Offset(sx(0.372f), y(0.199f)))
+    }
+    if (look.corpsStaff) {
+        // Gold aiguillette: braided loops from the left shoulder under the arm, with brass-tipped aiglets
+        for (loop in 0..2) {
+            val p = Path().apply {
+                moveTo(x(0.74f), y(0.207f))
+                cubicTo(x(0.76f + loop * 0.006f), y(0.25f + loop * 0.018f), x(0.66f), y(0.285f + loop * 0.016f), x(0.62f - loop * 0.01f), y(0.235f + loop * 0.01f))
+            }
+            drawPath(p, Gold, style = Stroke(W * 0.010f, cap = StrokeCap.Round))
+            drawPath(p, GoldDark, style = Stroke(W * 0.010f, cap = StrokeCap.Round, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(W * 0.006f, W * 0.008f))))
+        }
+        for (i in 0..1) {
+            val tip = Offset(x(0.61f + i * 0.02f), y(0.255f + i * 0.012f))
+            drawLine(Gold, Offset(x(0.615f + i * 0.01f), y(0.238f)), tip, strokeWidth = W * 0.008f)
+            drawPath(Path().apply { moveTo(tip.x - W * 0.008f, tip.y); lineTo(tip.x, tip.y + H * 0.012f); lineTo(tip.x + W * 0.008f, tip.y); close() }, Brass)
         }
     }
 }

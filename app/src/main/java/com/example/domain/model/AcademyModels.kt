@@ -17,7 +17,10 @@ enum class ClassYear(val title: String, val formal: String, val stripes: Int) {
     val next: ClassYear? get() = entries.getOrNull(ordinal + 1)
 }
 
-enum class Company(val title: String) { ALPHA("Alpha"), BRAVO("Bravo"), CHARLIE("Charlie"), DELTA("Delta") }
+/** The four companies. [color] marks the company on shoulder boards and its guidon (placeholder colors). */
+enum class Company(val title: String, val color: Long) {
+    ALPHA("Alpha", 0xFF9E2A2B), BRAVO("Bravo", 0xFF2F5D9E), CHARLIE("Charlie", 0xFF2F7A4F), DELTA("Delta", 0xFF6B4A9A)
+}
 
 /** The five service attributes every cadet is developed in. */
 enum class Attribute(val title: String, val short: String) {
@@ -76,6 +79,8 @@ data class Cadet(
     val hometown: String,
     val classYear: ClassYear,
     val company: Company,
+    /** Squad within the company: 1 or 2. */
+    val squad: Int = 1,
     val leadership: Double,
     val tactics: Double,
     val academics: Double,
@@ -99,8 +104,13 @@ data class Cadet(
     val declared: Specialty? = null,
     /** Still undeclared at the end of Yearling year: on the Superintendent's desk. */
     val specialtyOverdue: Boolean = false,
-    /** Week (turn) the Superintendent last talked with him about his declaration. */
-    val counseledTurn: Int = -1
+    /** Week (turn) the Superintendent last talked with him about his declaration or his doubts. */
+    val counseledTurn: Int = -1,
+    /** Thinking of leaving, and why. */
+    val wavering: WaverReason? = null,
+    val waverWeeks: Int = 0,
+    /** The specialty he asked for and was refused. */
+    val deniedSpecialty: Specialty? = null
 ) {
     fun holds(a: Award) = (awards[a] ?: 0) > 0
     val awardCount: Int get() = awards.values.count { it > 0 }
@@ -174,13 +184,53 @@ data class Curriculum(
     }
 }
 
-/** Corps leadership billets, held by senior cadets. */
-enum class Billet(val title: String, val company: Company?) {
-    FIRST_CAPTAIN("First Captain", null),
-    ALPHA_CO("Alpha Company Commander", Company.ALPHA),
-    BRAVO_CO("Bravo Company Commander", Company.BRAVO),
-    CHARLIE_CO("Charlie Company Commander", Company.CHARLIE),
-    DELTA_CO("Delta Company Commander", Company.DELTA)
+/** Why a cadet is thinking of leaving. */
+enum class WaverReason(val title: String, val detail: String) {
+    PRESSURE("The pressure", "worn down by the pace and the discipline"),
+    HOMESICK("Homesickness", "a plebe missing home"),
+    SPECIALTY("Denied his specialty", "his heart was set on the specialty you refused"),
+    PERSONAL("Family matters", "trouble at home pulling him away")
+}
+
+/** The kinds of leadership billet, who may hold them, and who normally does. */
+enum class BilletRole(val title: String, val short: String, val officer: Boolean, val eligible: Set<ClassYear>, val usual: ClassYear) {
+    CORPS_COMMANDER("Corps Commander (First Captain)", "Corps CO", true, setOf(ClassYear.FIRSTIE), ClassYear.FIRSTIE),
+    DEPUTY_COMMANDER("Deputy Corps Commander", "Deputy", true, setOf(ClassYear.FIRSTIE, ClassYear.SECOND_CLASS), ClassYear.FIRSTIE),
+    COMMAND_SERGEANT_MAJOR("Command Sergeant Major", "CSM", false, setOf(ClassYear.SECOND_CLASS, ClassYear.FIRSTIE), ClassYear.SECOND_CLASS),
+    COMPANY_COMMANDER("Company Commander", "Co. CO", true, setOf(ClassYear.FIRSTIE, ClassYear.SECOND_CLASS), ClassYear.FIRSTIE),
+    EXECUTIVE_OFFICER("Executive Officer", "XO", true, setOf(ClassYear.FIRSTIE, ClassYear.SECOND_CLASS), ClassYear.FIRSTIE),
+    FIRST_SERGEANT("First Sergeant", "1SG", false, setOf(ClassYear.SECOND_CLASS, ClassYear.FIRSTIE), ClassYear.SECOND_CLASS),
+    SQUAD_LEADER("Squad Leader", "Sqd Ldr", false, setOf(ClassYear.YEARLING, ClassYear.SECOND_CLASS), ClassYear.YEARLING)
+}
+
+/**
+ * The chain of command: one corps of four companies, each of two squads. The corps has a commander, a
+ * deputy and a command sergeant major; each company a commander, an executive officer and a first sergeant;
+ * each squad a squad leader.
+ */
+enum class Billet(val role: BilletRole, val company: Company?, val squad: Int? = null) {
+    CORPS_COMMANDER(BilletRole.CORPS_COMMANDER, null),
+    DEPUTY_COMMANDER(BilletRole.DEPUTY_COMMANDER, null),
+    COMMAND_SERGEANT_MAJOR(BilletRole.COMMAND_SERGEANT_MAJOR, null),
+    A_CO(BilletRole.COMPANY_COMMANDER, Company.ALPHA), A_XO(BilletRole.EXECUTIVE_OFFICER, Company.ALPHA), A_1SG(BilletRole.FIRST_SERGEANT, Company.ALPHA),
+    A_SQ1(BilletRole.SQUAD_LEADER, Company.ALPHA, 1), A_SQ2(BilletRole.SQUAD_LEADER, Company.ALPHA, 2),
+    B_CO(BilletRole.COMPANY_COMMANDER, Company.BRAVO), B_XO(BilletRole.EXECUTIVE_OFFICER, Company.BRAVO), B_1SG(BilletRole.FIRST_SERGEANT, Company.BRAVO),
+    B_SQ1(BilletRole.SQUAD_LEADER, Company.BRAVO, 1), B_SQ2(BilletRole.SQUAD_LEADER, Company.BRAVO, 2),
+    C_CO(BilletRole.COMPANY_COMMANDER, Company.CHARLIE), C_XO(BilletRole.EXECUTIVE_OFFICER, Company.CHARLIE), C_1SG(BilletRole.FIRST_SERGEANT, Company.CHARLIE),
+    C_SQ1(BilletRole.SQUAD_LEADER, Company.CHARLIE, 1), C_SQ2(BilletRole.SQUAD_LEADER, Company.CHARLIE, 2),
+    D_CO(BilletRole.COMPANY_COMMANDER, Company.DELTA), D_XO(BilletRole.EXECUTIVE_OFFICER, Company.DELTA), D_1SG(BilletRole.FIRST_SERGEANT, Company.DELTA),
+    D_SQ1(BilletRole.SQUAD_LEADER, Company.DELTA, 1), D_SQ2(BilletRole.SQUAD_LEADER, Company.DELTA, 2);
+
+    val title: String get() = when {
+        company == null -> role.title
+        squad != null -> "${company.title} ${squadName(squad)} Squad Leader"
+        else -> "${company.title} Company ${role.title}"
+    }
+
+    companion object {
+        fun squadName(n: Int) = if (n == 1) "1st" else "2nd"
+        fun of(role: BilletRole, company: Company? = null, squad: Int? = null) = entries.first { it.role == role && it.company == company && it.squad == squad }
+    }
 }
 
 data class AcademyState(
@@ -200,11 +250,19 @@ data class AcademyState(
     val rngSeed: Long = 1L,
     /** Board awards conferred this academic year. */
     val boardUsed: Map<Award, Int> = emptyMap(),
+    /** Between academic years every billet is filled anew at the Appointments Board. */
+    val appointmentsPending: Boolean = false,
+    /** Squad leaders are chosen at mid-year, between the Fall and Spring terms. */
+    val squadLeadersPending: Boolean = false,
+    /** The annual Awards Board has met and adjourned this year. */
+    val boardAdjourned: Boolean = false,
     /** Awards called into question, awaiting the Commandant's decision. */
     val reviews: List<AwardReview> = emptyList(),
     /** Building tiers that differ from where they started (see [Building.startTier]). */
     val campus: Map<Building, Int> = emptyMap(),
-    val projects: List<Project> = emptyList()
+    val projects: List<Project> = emptyList(),
+    /** How many plebes entered each class, keyed by the year that class graduates. */
+    val classSizes: Map<Int, Int> = emptyMap()
 ) {
     /** A running week counter across the whole career (1-based). */
     val turn: Int get() = (year - 1) * WEEKS_PER_YEAR + (if (semester == Semester.SPRING) WEEKS_PER_SEMESTER else 0) + week

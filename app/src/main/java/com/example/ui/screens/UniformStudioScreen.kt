@@ -123,7 +123,8 @@ fun UniformStudioScreen(game: GameState, contentPadding: PaddingValues, onChange
                                 .padding(6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            CadetFigure(mannequin(r), CadetLook(u, r, mode, specialty = com.example.domain.model.Specialty.entries.getOrNull(r.ordinal - 1)), 170.dp)
+                            CadetFigure(mannequin(r), CadetLook(u, r, mode, specialty = com.example.domain.model.Specialty.entries.getOrNull(r.ordinal % 7 - 1), company = Company.entries[r.ordinal % 4],
+                                corpsStaff = r == CadetRank.FIRST_CAPTAIN || r == CadetRank.MAJOR || r == CadetRank.COMMAND_SERGEANT_MAJOR), 170.dp)
                             Text(r.short, style = MaterialTheme.typography.labelSmall, color = if (isSel) extra.brass else MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
@@ -191,13 +192,29 @@ fun UniformStudioScreen(game: GameState, contentPadding: PaddingValues, onChange
     }
 }
 
-private fun rankNote(r: CadetRank) = when (r) {
-    CadetRank.PRIVATE -> "Plebes. No chevrons."
-    CadetRank.CORPORAL -> "Yearlings. Two chevrons."
-    CadetRank.SERGEANT -> "Second Class. Three chevrons."
-    CadetRank.LIEUTENANT -> "Firsties. Three chevrons and a bar."
-    CadetRank.CAPTAIN -> "Company Commanders. Four chevrons."
-    CadetRank.FIRST_CAPTAIN -> "Commander of the corps. Four chevrons and a star."
+private fun rankNote(r: CadetRank): String {
+    val who = when (r) {
+        CadetRank.PRIVATE -> "Plebes"
+        CadetRank.CORPORAL -> "Yearlings"
+        CadetRank.SERGEANT -> "Second Classmen"
+        CadetRank.STAFF_SERGEANT -> "Squad Leaders"
+        CadetRank.FIRST_SERGEANT -> "Company First Sergeants"
+        CadetRank.COMMAND_SERGEANT_MAJOR -> "The Command Sergeant Major"
+        CadetRank.LIEUTENANT -> "Firsties"
+        CadetRank.FIRST_LIEUTENANT -> "Company Executive Officers"
+        CadetRank.CAPTAIN -> "Company Commanders"
+        CadetRank.MAJOR -> "The Deputy Corps Commander"
+        CadetRank.FIRST_CAPTAIN -> "The Corps Commander"
+    }
+    val i = r.insignia
+    val marks = buildList {
+        add(if (i.chevrons == 0) "no chevrons" else "${i.chevrons} chevrons")
+        if (i.rockers > 0) add("${i.rockers} ${if (i.rockers == 1) "rocker" else "rockers"}")
+        if (i.bars > 0) add("${i.bars} ${if (i.bars == 1) "bar" else "bars"}")
+        if (i.diamond) add("a diamond")
+        if (i.star) add("a star")
+    }
+    return "$who. " + marks.joinToString(", ").replaceFirstChar { it.uppercase() } + "."
 }
 
 @Composable

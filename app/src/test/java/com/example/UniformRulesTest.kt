@@ -23,10 +23,12 @@ class UniformRulesTest {
     @Test fun `rank follows class year and billet`() {
         assertEquals(CadetRank.PRIVATE, CadetRank.of(ClassYear.PLEBE, null))
         assertEquals(CadetRank.LIEUTENANT, CadetRank.of(ClassYear.FIRSTIE, null))
-        assertEquals(CadetRank.CAPTAIN, CadetRank.of(ClassYear.FIRSTIE, Billet.BRAVO_CO))
-        assertEquals(CadetRank.FIRST_CAPTAIN, CadetRank.of(ClassYear.FIRSTIE, Billet.FIRST_CAPTAIN))
-        val s = StarterAcademy.create(1)
-        val fc = s.cadet(s.academy.billets[Billet.FIRST_CAPTAIN])!!
+        assertEquals(CadetRank.CAPTAIN, CadetRank.of(ClassYear.FIRSTIE, Billet.B_CO))
+        assertEquals(CadetRank.FIRST_CAPTAIN, CadetRank.of(ClassYear.FIRSTIE, Billet.CORPS_COMMANDER))
+        assertEquals(CadetRank.STAFF_SERGEANT, CadetRank.of(ClassYear.YEARLING, Billet.C_SQ2))
+        assertEquals(CadetRank.FIRST_SERGEANT, CadetRank.of(ClassYear.SECOND_CLASS, Billet.D_1SG))
+        val s = newAcademy(1)
+        val fc = s.cadet(s.academy.billets[Billet.CORPS_COMMANDER])!!
         assertEquals(CadetRank.FIRST_CAPTAIN, UniformRules.rankOf(s, fc))
     }
 
@@ -43,7 +45,7 @@ class UniformRulesTest {
     }
 
     @Test fun `uniform bill is charged in the weekly ledger`() {
-        val s = StarterAcademy.create(1)
+        val s = newAcademy(1)
         val l = AcademySimulationEngine.ledger(s)
         assertEquals(UniformRules.weeklyCost(s), l.uniforms)
         val fancier = s.copy(uniform = s.uniform.copy(coat = CoatColor.GRANITE))

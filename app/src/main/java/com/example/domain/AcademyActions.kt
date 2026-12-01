@@ -40,6 +40,9 @@ object AcademyActions {
     fun assignSpecialty(state: GameState, id: String, sp: com.example.domain.model.Specialty) = SpecialtyRules.assign(state, id, sp)
     fun separate(state: GameState, id: String) = SpecialtyRules.separate(state, id)
     fun counsel(state: GameState, id: String, toward: com.example.domain.model.Specialty) = SpecialtyRules.counsel(state, id, toward)
+    fun talkWavering(state: GameState, id: String) = AttritionRules.talk(state, id)
+    fun lightenLoad(state: GameState, id: String) = AttritionRules.lightenLoad(state, id)
+    fun grantDenied(state: GameState, id: String) = AttritionRules.grantDenied(state, id)
 
     // ---- Testing grants (testing mode only) ----
     const val GRANT_TREASURY = 10_000
@@ -67,16 +70,13 @@ object AcademyActions {
         )
     }
 
-    /** Who may hold a billet: firsties, or second classmen when no firstie is available. */
-    fun eligibleFor(state: GameState, billet: Billet) = state.cadets.filter { c ->
-        (billet.company == null || c.company == billet.company) &&
-            (c.classYear == ClassYear.FIRSTIE || c.classYear == ClassYear.SECOND_CLASS)
-    }.sortedWith(compareByDescending<com.example.domain.model.Cadet> { it.classYear.ordinal }.thenByDescending { it.leadership })
+    /** Who may hold a billet, best fit first. */
+    fun eligibleFor(state: GameState, billet: Billet) = ChainOfCommand.candidates(state.cadets, billet)
 
     fun appoint(state: GameState, billet: Billet, cadetId: String): Outcome {
         val cadet = state.cadet(cadetId) ?: return Outcome.Refused("That cadet is no longer at the academy.")
-        if (cadet !in eligibleFor(state, billet)) return Outcome.Refused("${cadet.formalName} is not eligible for ${billet.title}.")
         if (cadet.onProbation) return Outcome.Refused("Cadets on academic probation can't hold a billet.")
+        if (!ChainOfCommand.eligible(billet, cadet)) return Outcome.Refused("${cadet.formalName} is not eligible for ${billet.title}.")
         // A cadet holds one billet at a time.
         val billets = state.academy.billets.filterValues { it != cadetId } + (billet to cadetId)
         return Outcome.Ok(state.copy(academy = state.academy.copy(billets = billets)), "${cadet.formalName} appointed ${billet.title}.")
@@ -88,12 +88,57 @@ object AcademyActions {
     /** Confers a board award on one of the board's candidates, within the annual limit. */
     fun confer(state: GameState, award: com.example.domain.model.Award, cadetId: String): Outcome {
         if (!award.isBoard) return Outcome.Refused("${award.title} is earned, not conferred.")
+        if (!AwardRules.boardInSession(state.academy)) return Outcome.Refused("The Awards Board sits in the final week of the Spring term.")
         if (AwardRules.remaining(state.academy, award) <= 0) return Outcome.Refused("This year's ${award.title} allotment is used.")
         val cadet = state.cadet(cadetId) ?: return Outcome.Refused("That cadet is no longer at the academy.")
         if (AwardRules.candidates(state, award).none { it.id == cadetId }) return Outcome.Refused("${cadet.formalName} is not on the board's list for ${award.title}.")
         val pinned = AwardRules.pin(state, cadetId, award)
         val used = state.academy.boardUsed + (award to (state.academy.boardUsed[award] ?: 0) + 1)
         return Outcome.Ok(pinned.copy(academy = pinned.academy.copy(boardUsed = used)), "${award.title} conferred on ${cadet.formalName}.")
+    }
+
+    /** Closes this year's Awards Board; unused allotments lapse. */
+    fun adjournBoard(state: GameState): Outcome {
+        if (!AwardRules.boardInSession(state.academy)) return Outcome.Refused("The Awards Board is not in session.")
+        val n = state.academy.boardUsed.values.sum()
+        return Outcome.Ok(state.copy(academy = state.academy.copy(boardAdjourned = true)),
+            "The Awards Board adjourned, having conferred $n ${if (n == 1) "award" else "awards"}.")
+    }
+
+    /**
+     * The Appointments Board (start of year) or Squad Leader Board (mid-year): installs the slate for that
+     * board's billets, keeping whoever holds the others.
+     */
+    fun confirmAppointments(state: GameState, slate: Map<Billet, String>): Outcome {
+        val billets = ChainOfCommand.boardBillets(state) ?: return Outcome.Refused("No board is sitting.")
+        val keep = state.academy.billets.filterKeys { it !in billets }
+        val seen = keep.values.toMutableSet()
+        slate.forEach { (b, id) ->
+            if (b !in billets) return Outcome.Refused("${b.title} is not this board's to fill.")
+            val c = state.cadet(id) ?: return Outcome.Refused("A chosen cadet is no longer at the academy.")
+            if (!ChainOfCommand.eligible(b, c)) return Outcome.Refused("${c.formalName} is not eligible for ${b.title}.")
+            if (!seen.add(id)) return Outcome.Refused("${c.formalName} can hold only one billet.")
+        }
+        val vacant = billets.size - slate.size
+        val squads = billets.first().role == com.example.domain.model.BilletRole.SQUAD_LEADER
+        return Outcome.Ok(
+            state.copy(academy = state.academy.copy(
+                billets = keep + slate,
+                appointmentsPending = if (squads) state.academy.appointmentsPending else false,
+                squadLeadersPending = if (squads) false else state.academy.squadLeadersPending
+            )),
+            (if (squads) "The squad leaders are chosen" else "The year's appointments are made") +
+                if (vacant > 0) ", with $vacant ${if (vacant == 1) "billet" else "billets"} left vacant." else "."
+        )
+    }
+
+    /** Why the week can't advance yet, if anything stands in the way. */
+    fun advanceBlocker(state: GameState): String? = when {
+        state.academy.appointmentsPending -> "Make the year's appointments before the term begins."
+        state.academy.squadLeadersPending -> "Choose the squad leaders before the Spring term begins."
+        state.academy.pendingDilemmaId != null -> "Settle the decision on your desk before advancing."
+        AwardRules.boardInSession(state.academy) -> "The Awards Board must meet before Commissioning."
+        else -> null
     }
 
     /** Settles a conduct review: revoke the award (honor up, cadet morale down) or let it stand (honor down). */

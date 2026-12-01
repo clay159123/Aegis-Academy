@@ -28,7 +28,8 @@ fun RegaliaScreen(
     onPage: (RegaliaPage) -> Unit,
     onUniform: (UniformConfig) -> Unit,
     onConfer: (Award, String) -> Unit,
-    onSettleReview: (Int, Boolean) -> Unit
+    onSettleReview: (Int, Boolean) -> Unit,
+    onAdjourn: () -> Unit = {}
 ) {
     Column(Modifier.fillMaxSize().padding(contentPadding)) {
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
@@ -40,7 +41,7 @@ fun RegaliaScreen(
         Box(Modifier.weight(1f)) {
             when (page) {
                 RegaliaPage.UNIFORM -> UniformStudioScreen(game, PaddingValues(), onUniform)
-                RegaliaPage.AWARDS -> AwardsScreen(game, PaddingValues(), onConfer, onSettleReview)
+                RegaliaPage.AWARDS -> AwardsScreen(game, PaddingValues(), onConfer, onSettleReview, onAdjourn)
             }
         }
     }

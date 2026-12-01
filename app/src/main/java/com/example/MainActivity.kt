@@ -134,12 +134,18 @@ fun AcademyApp(vm: AcademyViewModel) {
             Tab.CAMPUS -> CampusScreen(game, padding, onBuild = vm::build, onRush = vm::rush)
             Tab.ACADEMICS -> AcademicsScreen(game, padding, onSetHours = vm::setHours, onSetRigor = vm::setRigor)
             Tab.CORPS -> CorpsScreen(game, padding, onMentor = vm::mentor, onAppoint = vm::appoint, onVacate = vm::vacate,
-                onApprove = vm::approveSpecialty, onDeny = vm::denySpecialty, onAssign = vm::assignSpecialty, onSeparate = vm::separate, onCounsel = vm::counsel)
+                onApprove = vm::approveSpecialty, onDeny = vm::denySpecialty, onAssign = vm::assignSpecialty, onSeparate = vm::separate, onCounsel = vm::counsel,
+                onTalkWavering = vm::talkWavering, onLighten = vm::lightenLoad, onGrantDenied = vm::grantDenied)
             Tab.REGALIA -> RegaliaScreen(
                 game, padding, regaliaPage, onPage = { regaliaPage = it },
-                onUniform = vm::setUniform, onConfer = vm::confer, onSettleReview = vm::settleReview
+                onUniform = vm::setUniform, onConfer = vm::confer, onSettleReview = vm::settleReview, onAdjourn = vm::adjournBoard
             )
         }
+    }
+
+    // Between academic years (and when a career begins) the Appointments Board fills every billet.
+    if ((game.academy.appointmentsPending || game.academy.squadLeadersPending) && ui.freshReport == null) {
+        com.example.ui.screens.AppointmentsBoard(game, onConfirm = vm::confirmAppointments)
     }
 
     (ui.freshReport ?: openReport)?.let { r ->

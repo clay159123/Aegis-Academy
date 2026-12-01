@@ -74,5 +74,5 @@ object CadetFactory {
     fun intakeQuality(prestige: Int): Double = ((prestige - 250) / 50.0).coerceIn(-5.0, 14.0)
 
     /** How many plebes report each summer, scaled by prestige. */
-    fun intakeSize(prestige: Int): Int = (14 + prestige / 60).coerceIn(12, 30)
+    fun intakeSize(prestige: Int): Int = (20 + prestige / 60).coerceIn(20, 34)
 }
