@@ -8,6 +8,8 @@ import com.example.domain.model.InsigniaColor
 import com.example.domain.model.Plume
 import com.example.domain.model.RankRegalia
 import com.example.domain.model.RankGroup
+import com.example.domain.model.ParadePiece
+import com.example.domain.model.Belts
 import com.example.domain.model.Sash
 import com.example.domain.model.UniformConfig
 import com.example.domain.model.UniformOption
@@ -65,15 +67,46 @@ object UniformRules {
         (if (r.plume != Plume.NONE) 1 else 0) + (if (r.sash != Sash.NONE) 2 else 0) + (if (r.sabre) 1 else 0) +
             (if (r.insignia != InsigniaColor.BLACK) 1 else 0)
 
-    /** Smartness points the academy-wide parade pieces add up to before they start to count, and the span to full marks. */
-    const val SMART_FLOOR = 48
-    const val SMART_SPAN = 31
+    /** Pieces that look right together earn a bonus on top of their own points. */
+    data class MatchingSet(val title: String, val pieces: List<UniformOption>, val bonus: Int)
 
-    /** Smartness of the parade uniform's academy-wide pieces, 0..70. */
-    fun paradeSmartness(u: UniformConfig): Double {
-        val sum = listOf(u.coat, u.trim, u.buttons, u.trousers, u.headgear, u.belts).sumOf { it.smart }
-        return ((sum - SMART_FLOOR) / SMART_SPAN.toDouble() * 70.0).coerceIn(0.0, 70.0)
+    val SETS = listOf(
+        MatchingSet("West Point Classic", listOf(CoatColor.CADET_GRAY, TrimColor.BLACK, Trousers.WHITE, Headgear.SHAKO), 5),
+        MatchingSet("Aegis Full Dress", listOf(CoatColor.GRANITE, TrimColor.CRIMSON, ButtonStyle.AEGIS_CREST), 4),
+        MatchingSet("Midnight & Silver", listOf(CoatColor.MIDNIGHT, ButtonStyle.SILVER, Trousers.WHITE), 4),
+        MatchingSet("Crimson Line", listOf(TrimColor.CRIMSON, Trousers.GRAY_CRIMSON_STRIPE), 3),
+        MatchingSet("Brass Accents", listOf(TrimColor.BRASS, ButtonStyle.BRASS_BALL), 3),
+        MatchingSet("Service Black", listOf(TrimColor.BLACK, Trousers.GRAY_BLACK_STRIPE, Belts.BLACK_LEATHER), 3)
+    )
+
+    fun completeSets(u: UniformConfig): List<MatchingSet> {
+        val worn = ParadePiece.entries.map { u.piece(it) }.toSet()
+        return SETS.filter { worn.containsAll(it.pieces) }
     }
+
+    /** Tradition: a parade piece gains a point for each full year it has been worn, up to [MAX_TRADITION]. */
+    const val MAX_TRADITION = 3
+    fun tradition(u: UniformConfig, p: ParadePiece, year: Int): Int = (year - u.adopted(p)).coerceIn(0, MAX_TRADITION)
+    fun tradition(u: UniformConfig, year: Int): Int = ParadePiece.entries.sumOf { tradition(u, it, year) }
+
+    /** Morale the corps loses when a piece with tradition behind it is replaced, per tradition point lost. */
+    const val CHANGE_MORALE_PER_POINT = 0.75
+
+    /** Raw smartness points: the six pieces, matching sets and tradition. */
+    fun smartPoints(u: UniformConfig, year: Int): Int =
+        ParadePiece.entries.sumOf { u.piece(it).smart } + completeSets(u).sumOf { it.bonus } + tradition(u, year)
+
+    /** Smartness points count from [SMART_FLOOR] and reach full marks [SMART_SPAN] above it. */
+    const val SMART_FLOOR = 60
+    const val SMART_SPAN = 40
+
+    /** Smartness of the parade uniform, 0..70. */
+    fun paradeSmartness(u: UniformConfig, year: Int = 1): Double =
+        ((smartPoints(u, year) - SMART_FLOOR) / SMART_SPAN.toDouble() * 70.0).coerceIn(0.0, 70.0)
+
+    /** Groups that out-dress the group directly above them, as (lower, higher) pairs. */
+    fun outranked(u: UniformConfig): List<Pair<RankGroup, RankGroup>> =
+        RankGroup.entries.zipWithNext().filter { (lo, hi) -> distinction(u.regalia(lo)) > distinction(u.regalia(hi)) }
 
     /** The three parts of the chain-of-command score, 10 points each. */
     data class Hierarchy(val stepsUp: Double, val officersMarked: Double, val officersApart: Double) {
@@ -94,7 +127,7 @@ object UniformRules {
 
     fun hierarchy(u: UniformConfig): Double = hierarchyParts(u).total
 
-    fun regaliaScore(u: UniformConfig): Int = (paradeSmartness(u) + hierarchy(u)).roundToInt().coerceIn(0, 100)
+    fun regaliaScore(u: UniformConfig, year: Int = 1): Int = (paradeSmartness(u, year) + hierarchy(u)).roundToInt().coerceIn(0, 100)
 
     /** Field Doctrine effectiveness from field kit: the starting kit is 1.0; better camo and cover add up to +10%. */
     fun fieldKitMultiplier(u: UniformConfig): Double {
@@ -105,5 +138,5 @@ object UniformRules {
     const val SABRE_QM_TIER = 2
 
     /** Corps morale pull from the uniform: pride in a sharp uniform, grumbling about a shabby one. */
-    fun moraleEffect(u: UniformConfig): Double = (regaliaScore(u) - 60) / 10.0
+    fun moraleEffect(u: UniformConfig, year: Int = 1): Double = (regaliaScore(u, year) - 60) / 10.0
 }

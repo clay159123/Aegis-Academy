@@ -30,7 +30,16 @@ object AcademyActions {
     fun setUniform(state: GameState, u: com.example.domain.model.UniformConfig): Outcome {
         val locked = UniformRules.lockedItem(u, CampusRules.qmTier(state.academy))
         if (locked != null) return Outcome.Refused("${locked.first} needs the Quartermaster & Tailor at Tier ${locked.second}.")
-        return Outcome.Ok(state.copy(uniform = u), "Uniform orders issued.")
+        // Tradition over novelty: a replaced piece starts over, and the corps misses what it had worn for years
+        val year = state.academy.year
+        val old = state.uniform
+        val changed = com.example.domain.model.ParadePiece.entries.filter { old.piece(it) != u.piece(it) }
+        val since = old.since + changed.associateWith { year }
+        val lost = changed.sumOf { UniformRules.tradition(old, it, year) }
+        val hit = lost * UniformRules.CHANGE_MORALE_PER_POINT
+        val cadets = if (hit > 0) state.cadets.map { it.copy(morale = (it.morale - hit).coerceAtLeast(0.0)) } else state.cadets
+        val msg = if (lost > 0) "Uniform orders issued. The corps grumbles at losing the old ${changed.joinToString(" and ") { it.title.lowercase() }}: morale −${"%.1f".format(hit)}." else "Uniform orders issued."
+        return Outcome.Ok(state.copy(uniform = u.copy(since = since), cadets = cadets), msg)
     }
 
     fun build(state: GameState, b: com.example.domain.model.Building): Outcome = CampusRules.start(state, b)

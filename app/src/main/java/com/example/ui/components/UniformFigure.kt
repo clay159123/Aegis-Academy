@@ -41,13 +41,16 @@ data class CadetLook(
     /** Company letter worn on the shoulder boards. */
     val company: com.example.domain.model.Company? = null,
     /** Corps staff (Commander, Deputy, Command Sergeant Major): gold shoulder boards and a gold aiguillette. */
-    val corpsStaff: Boolean = false
+    val corpsStaff: Boolean = false,
+    /** The Corps Commander wears the academy's Commander's mark on top of the Corps Staff regalia. */
+    val commander: Boolean = false
 ) {
     companion object {
         fun of(state: GameState, c: Cadet, mode: UniformMode = UniformMode.PARADE): CadetLook {
             val billet = state.academy.billets.entries.firstOrNull { it.value == c.id }?.key
             return CadetLook(state.uniform, UniformRules.rankOf(state, c), mode, specialty = c.specialty,
-                company = c.company, corpsStaff = billet != null && billet.company == null)
+                company = c.company, corpsStaff = billet != null && billet.company == null,
+                commander = billet == com.example.domain.model.Billet.CORPS_COMMANDER)
         }
     }
 }
@@ -154,8 +157,9 @@ fun DrawScope.drawCadetFigure(box: Rect, cadet: Cadet, look: CadetLook) {
     for (l in listOf(true, false)) {
         val hx = if (l) 0.225f else 0.775f
         if (!field) drawRect(trim, Offset(x(hx - 0.055f), y(0.455f)), Size(W * 0.11f, H * 0.016f))
-        drawOval(skin, Offset(x(hx - 0.045f), y(0.47f)), Size(W * 0.09f, H * 0.045f))
-        drawOval(skinShadow.copy(alpha = 0.4f), Offset(x(hx - 0.045f), y(0.495f)), Size(W * 0.09f, H * 0.02f))
+        val gloved = !field && look.commander && look.uniform.commanderMark == com.example.domain.model.CommanderMark.WHITE_GLOVES
+        drawOval(if (gloved) White else skin, Offset(x(hx - 0.045f), y(0.47f)), Size(W * 0.09f, H * 0.045f))
+        drawOval((if (gloved) WhiteShade else skinShadow).copy(alpha = 0.4f), Offset(x(hx - 0.045f), y(0.495f)), Size(W * 0.09f, H * 0.02f))
     }
 
     // Neck: visible between the chin and the collar, as in Aegis Ops
@@ -209,6 +213,9 @@ private fun DrawScope.drawParadeDetails(box: Rect, cadet: Cadet, look: CadetLook
         } else if (sp != null) drawEmblem(pin, W * 0.012f, sp.emblem, Brass)
         else drawCircle(Brass, radius = W * 0.011f, center = pin)
     }
+    // The Corps Commander's collar stars, one at each end of the collar
+    if (look.commander && u.commanderMark == com.example.domain.model.CommanderMark.COLLAR_STARS)
+        for (s in listOf(-1f, 1f)) drawStar(Offset(x(0.5f + s * 0.078f), y(0.2f)), W * 0.021f, Color(0xFFF0C95C))
 
     // A single column of brass buttons down the center
     for (i in 0 until 7) drawButton(Offset(x(0.5f), y(0.226f + i * 0.031f)), W * 0.017f, button, u.buttons == com.example.domain.model.ButtonStyle.AEGIS_CREST)
@@ -262,12 +269,17 @@ private fun DrawScope.drawParadeDetails(box: Rect, cadet: Cadet, look: CadetLook
     }
 
     // Officer's sash: around the waist, knotted at the left hip with tassels
-    regalia.sash.argb?.let { argb ->
+    val goldSash = look.commander && look.uniform.commanderMark == com.example.domain.model.CommanderMark.GOLD_SASH
+    (if (goldSash) 0xFFE2B84E else regalia.sash.argb)?.let { argb ->
         val sash = Color(argb)
         val dark = lerp(sash, Color.Black, 0.25f)
         drawRect(sash, Offset(x(0.315f), y(0.408f)), Size(W * 0.37f, H * 0.03f))
         for (i in 0..3) drawLine(dark, Offset(x(0.315f), y(0.412f + i * 0.007f)), Offset(x(0.685f), y(0.412f + i * 0.007f)), strokeWidth = W * 0.004f)
         drawRect(Brass, Offset(x(0.465f), y(0.411f)), Size(W * 0.07f, H * 0.024f))
+        if (goldSash) {
+            drawRect(BrassDark, Offset(x(0.465f), y(0.411f)), Size(W * 0.07f, H * 0.024f), style = Stroke(W * 0.006f))
+            drawStar(Offset(x(0.5f), y(0.423f)), W * 0.014f, BrassDark)
+        }
         drawCircle(sash, radius = W * 0.03f, center = Offset(x(0.36f), y(0.44f)))
         for (i in 0..1) drawLine(sash, Offset(x(0.35f + i * 0.025f), y(0.445f)), Offset(x(0.345f + i * 0.03f), y(0.53f)), strokeWidth = W * 0.022f, cap = StrokeCap.Round)
     }

@@ -135,6 +135,16 @@ enum class SpecialtyMark(override val title: String, override val cost: Int, ove
     COLORED_COLLAR("Collar in Branch Color", 0, 0)
 }
 
+/** The Corps Commander's own mark of distinction, worn on top of the Corps Staff regalia. */
+enum class CommanderMark(override val title: String, override val cost: Int, override val smart: Int) : UniformOption {
+    GOLD_SASH("Gold Command Sash", 0, 0),
+    WHITE_GLOVES("White Parade Gloves", 0, 0),
+    COLLAR_STARS("Gold Collar Stars", 0, 0)
+}
+
+/** The six academy-wide parade pieces. Each remembers the year it was adopted: the longer worn, the more tradition it carries. */
+enum class ParadePiece(val title: String) { COAT("Coat"), TRIM("Trim"), BUTTONS("Buttons"), TROUSERS("Trousers"), HEADGEAR("Headgear"), BELTS("Belt") }
+
 /** Plume worn atop the parade headgear. */
 enum class Plume(override val title: String, val argb: Long?, override val cost: Int, override val smart: Int) : UniformOption {
     NONE("None", null, 0, 0),
@@ -174,8 +184,17 @@ data class UniformConfig(
     val fieldPattern: FieldPattern = FieldPattern.WOODLAND,
     val fieldCover: FieldCover = FieldCover.PATROL_CAP,
     val specialtyMark: SpecialtyMark = SpecialtyMark.BRASS_AND_CORD,
-    val ranks: Map<RankGroup, RankRegalia> = DEFAULT_RANKS
+    val ranks: Map<RankGroup, RankRegalia> = DEFAULT_RANKS,
+    val commanderMark: CommanderMark = CommanderMark.GOLD_SASH,
+    /** Academic year each parade piece was adopted. The starting uniform is already a few years old. */
+    val since: Map<ParadePiece, Int> = ParadePiece.entries.associateWith { FOUNDING_YEAR }
 ) {
+    fun piece(p: ParadePiece): UniformOption = when (p) {
+        ParadePiece.COAT -> coat; ParadePiece.TRIM -> trim; ParadePiece.BUTTONS -> buttons
+        ParadePiece.TROUSERS -> trousers; ParadePiece.HEADGEAR -> headgear; ParadePiece.BELTS -> belts
+    }
+    fun adopted(p: ParadePiece): Int = since[p] ?: FOUNDING_YEAR
+
     fun regalia(r: CadetRank): RankRegalia = regalia(r.group)
     fun regalia(g: RankGroup): RankRegalia = ranks[g] ?: RankRegalia()
 
@@ -183,6 +202,9 @@ data class UniformConfig(
     val academyOptions: List<UniformOption> get() = listOf(coat, trim, buttons, trousers, headgear, belts, fieldPattern, fieldCover)
 
     companion object {
+        /** The starting uniform has been worn since before Year 1, so it begins the game with full tradition. */
+        const val FOUNDING_YEAR = -2
+
         /** The West Point tradition with an Aegis touch: crimson sashes for cadet officers (sabres come with the Quartermaster). */
         val DEFAULT_RANKS = mapOf(
             RankGroup.PLEBE to RankRegalia(),
