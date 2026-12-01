@@ -144,7 +144,9 @@ fun AcademyApp(vm: AcademyViewModel) {
     }
 
     // Between academic years (and when a career begins) the Appointments Board fills every billet.
-    if ((game.academy.appointmentsPending || game.academy.squadLeadersPending) && ui.freshReport == null) {
+    if (game.academy.sortingPending && ui.freshReport == null) {
+        com.example.ui.screens.CompanySortingScreen(game, onConfirm = vm::sortPlebes)
+    } else if ((game.academy.appointmentsPending || game.academy.squadLeadersPending) && ui.freshReport == null) {
         com.example.ui.screens.AppointmentsBoard(game, onConfirm = vm::confirmAppointments)
     }
 

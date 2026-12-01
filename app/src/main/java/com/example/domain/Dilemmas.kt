@@ -46,7 +46,9 @@ object Dilemmas {
     private fun Cadet.tired(d: Double) = copy(fatigue = (fatigue + d).coerceIn(0.0, 100.0))
     private fun line(tone: ReportTone, text: String) = listOf(ReportLine(tone, text))
 
-    val all: List<Dilemma> = listOf(
+    val all: List<Dilemma> get() = base + rivalries
+
+    private val base: List<Dilemma> = listOf(
         Dilemma(
             id = "mascot_raid",
             title = "The Mascot Raid",
@@ -215,6 +217,83 @@ object Dilemmas {
         )
     )
 
+    const val NO_REPEAT = 6
+
+    /** The company a rivalry dilemma's instigator's company squares off against. */
+    fun rivalOf(c: Cadet): Company = Company.entries[(c.company.ordinal + 1 + Math.floorMod(c.faceSeed, 3)) % Company.entries.size]
+
+    private fun GameState.company(co: Company, f: (Cadet) -> Cadet) = copy(cadets = cadets.map { if (it.company == co) f(it) else it })
+    private fun AcademyState.points(co: Company, d: Int) = copy(companyPoints = companyPoints + (co to ((companyPoints[co] ?: 0) + d).coerceAtLeast(0)))
+    private fun pickInstigator(s: GameState, r: Random) = s.cadets.filter { it.classYear == ClassYear.YEARLING || it.classYear == ClassYear.SECOND_CLASS }.randomOrNull(r)
+
+    /** Rivalries between the companies. They share the normal dilemma odds, so each is rare. */
+    private val rivalries: List<Dilemma> = listOf(
+        Dilemma(
+            id = "stolen_guidon",
+            title = "A Stolen Guidon",
+            pickCadet = ::pickInstigator,
+            body = { _, c -> c?.let { "${it.company.title} Company cadets, led by ${it.formalName}, slipped into ${rivalOf(it).title}'s company area overnight and made off with its guidon. ${rivalOf(it).title} Company wants it back, and wants blood." } ?: "A company guidon has been stolen." },
+            choices = listOf(
+                Choice("Order it returned with an apology", "Thieves' company −3 intramural points · the victims' morale +3 · Honor +1") { s, id ->
+                    val c = s.cadet(id) ?: return@Choice s to line(ReportTone.NEUTRAL, "The guidon was returned.")
+                    s.copy(academy = s.academy.points(c.company, -3).honor(1.0)).company(rivalOf(c)) { it.mood(3.0) } to
+                        line(ReportTone.NEUTRAL, "${c.company.title} returned the guidon at morning formation, with a stiff apology.")
+                },
+                Choice("Let the rivalry run", "Both companies' morale +4 · Honor −2") { s, id ->
+                    val c = s.cadet(id) ?: return@Choice s to line(ReportTone.NEUTRAL, "The rivalry ran its course.")
+                    s.academy { honor(-2.0) }.company(c.company) { it.mood(4.0) }.company(rivalOf(c)) { it.mood(4.0) } to
+                        line(ReportTone.WARN, "${rivalOf(c).title} won its guidon back in a night raid of its own. Both companies are delighted with themselves.")
+                },
+                Choice("Punish the raiders", "The ringleader +6 demerits · his company's morale −3 · Honor +2") { s, id ->
+                    val c = s.cadet(id) ?: return@Choice s to line(ReportTone.NEUTRAL, "The raiders were punished.")
+                    s.academy { honor(2.0) }.company(c.company) { it.mood(-3.0) }.cadets({ it.id == id }) { it.copy(demerits = it.demerits + 6) } to
+                        line(ReportTone.NEUTRAL, "${c.formalName} and his raiders walked punishment tours all weekend.")
+                }
+            )
+        ),
+        Dilemma(
+            id = "field_day_brawl",
+            title = "A Brawl After Field Day",
+            eligible = { s -> s.academy.week > Intramurals.FIELD_DAY_WEEK },
+            pickCadet = ::pickInstigator,
+            body = { _, c -> c?.let { "A disputed finish in the relay ended with ${it.company.title} and ${rivalOf(it).title} cadets trading punches behind the field house. ${it.formalName} threw the first one." } ?: "A brawl broke out after Field Day." },
+            choices = listOf(
+                Choice("Punish both companies", "Both companies' upperclassmen +2 demerits and morale −3 · Honor +3") { s, id ->
+                    val c = s.cadet(id) ?: return@Choice s to line(ReportTone.NEUTRAL, "Both companies were punished.")
+                    val hit = { x: Cadet -> if (x.classYear != ClassYear.PLEBE) x.copy(demerits = x.demerits + 2).mood(-3.0) else x }
+                    s.academy { honor(3.0) }.company(c.company, hit).company(rivalOf(c), hit) to
+                        line(ReportTone.NEUTRAL, "Both companies lost their weekend privileges. The message was received.")
+                },
+                Choice("Single out the instigator", "The instigator +6 demerits · his company's morale −4 · Honor +1") { s, id ->
+                    val c = s.cadet(id) ?: return@Choice s to line(ReportTone.NEUTRAL, "The instigator was punished.")
+                    s.academy { honor(1.0) }.company(c.company) { it.mood(-4.0) }.cadets({ it.id == id }) { it.copy(demerits = it.demerits + 6) } to
+                        line(ReportTone.NEUTRAL, "${c.formalName} answered for the fight. His company thinks he took the fall for them all.")
+                },
+                Choice("Let it go quietly", "Honor −4") { s, _ ->
+                    s.academy { honor(-4.0) } to line(ReportTone.WARN, "Nothing was said. Everyone noticed nothing was said.")
+                }
+            )
+        ),
+        Dilemma(
+            id = "midnight_prank",
+            title = "A Midnight Prank",
+            pickCadet = ::pickInstigator,
+            body = { _, c -> c?.let { "Every door in ${rivalOf(it).title} Company's barracks was painted overnight in ${it.company.title} Company's colors. Nobody saw anything. Everybody knows." } ?: "A prank has struck the barracks." },
+            choices = listOf(
+                Choice("Make them repaint it", "The pranksters' company fatigue +8 · the victims' morale +2 · Honor +1") { s, id ->
+                    val c = s.cadet(id) ?: return@Choice s to line(ReportTone.NEUTRAL, "The doors were repainted.")
+                    s.academy { honor(1.0) }.company(c.company) { it.tired(8.0) }.company(rivalOf(c)) { it.mood(2.0) } to
+                        line(ReportTone.NEUTRAL, "${c.company.title} Company spent its Saturday with paintbrushes.")
+                },
+                Choice("Laugh it off", "Corps morale +2 · Honor −1") { s, _ ->
+                    s.academy { honor(-1.0) }.cadets({ true }) { it.mood(2.0) } to
+                        line(ReportTone.GOOD, "The corps is still laughing. The doors stay as they are until spring.")
+                }
+            )
+        )
+    )
+
+
     fun byId(id: String): Dilemma? = all.firstOrNull { it.id == id }
 
     fun decode(pending: String?, state: GameState): Pending? {
@@ -227,7 +306,8 @@ object Dilemmas {
     /** Rolls whether a dilemma lands this week and returns its encoded id. */
     fun roll(state: GameState, rng: Random, chancePct: Int = 30): String? {
         if (rng.nextInt(100) >= chancePct) return null
-        val options = all.filter { it.eligible(state) }
+        // No dilemma repeats until several others have come up
+        val options = all.filter { it.eligible(state) && it.id !in state.academy.recentDilemmas }
         if (options.isEmpty()) return null
         val d = options[rng.nextInt(options.size)]
         val cadet = d.pickCadet?.invoke(state, rng)

@@ -205,6 +205,7 @@ fun CommandScreen(
             ) {
                 Text(
                     when {
+                        a.sortingPending -> "Sort the new plebes"
                         a.appointmentsPending -> "Make the year's appointments"
                         a.squadLeadersPending -> "Choose the squad leaders"
                         pending != null -> "Settle the decision on your desk"

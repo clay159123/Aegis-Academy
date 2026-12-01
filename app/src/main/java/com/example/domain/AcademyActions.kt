@@ -98,6 +98,8 @@ object AcademyActions {
     }
 
     /** Closes this year's Awards Board; unused allotments lapse. */
+    fun sortPlebes(state: GameState, placement: Map<String, com.example.domain.model.Company>) = CompanySorting.confirm(state, placement)
+
     fun adjournBoard(state: GameState): Outcome {
         if (!AwardRules.boardInSession(state.academy)) return Outcome.Refused("The Awards Board is not in session.")
         val n = state.academy.boardUsed.values.sum()
@@ -134,6 +136,7 @@ object AcademyActions {
 
     /** Why the week can't advance yet, if anything stands in the way. */
     fun advanceBlocker(state: GameState): String? = when {
+        state.academy.sortingPending -> "Sort the new plebes into companies before the term begins."
         state.academy.appointmentsPending -> "Make the year's appointments before the term begins."
         state.academy.squadLeadersPending -> "Choose the squad leaders before the Spring term begins."
         state.academy.pendingDilemmaId != null -> "Settle the decision on your desk before advancing."

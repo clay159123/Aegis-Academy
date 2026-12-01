@@ -42,6 +42,8 @@ object ChainOfCommand {
         if (c.morale < 40) f -= 4
         if (c.wavering != null) f -= 8
         if (r.officer && c.classYear == ClassYear.SECOND_CLASS) f -= 5
+        // NCO billets traditionally go to the class below the Firsties
+        if (!r.officer && c.classYear != r.usual) f -= 3
         return f.coerceIn(0.0, 100.0)
     }
 
@@ -63,6 +65,7 @@ object ChainOfCommand {
         if (c.morale < 40) cons += "Low morale"
         if (c.wavering != null) cons += "Thinking of leaving"
         if (r.officer && c.classYear == ClassYear.SECOND_CLASS) cons += "Junior: less authority, resented by Firsties"
+        if (!r.officer && c.classYear != r.usual) cons += "Usually a ${r.usual.title}'s billet"
         return pros to cons
     }
 

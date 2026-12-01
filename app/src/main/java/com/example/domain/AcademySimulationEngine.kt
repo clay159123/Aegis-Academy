@@ -114,6 +114,12 @@ object AcademySimulationEngine {
         var academy = start
         val curriculum = input.curriculum
         val attrHours = trainingHours(input)
+        // Each company's trait: its pillar counts a little more for its own cadets
+        val companyHours = Company.entries.associateWith { co ->
+            val h = attrHours.toMutableMap()
+            co.trait.trains.forEach { (a, w) -> h[a] = h.getValue(a) + curriculum.hoursFor(co.trait) * w * Company.TRAIT_BONUS }
+            h
+        }
         val uniformMorale = UniformRules.moraleEffect(input.uniform)
         val regalia = UniformRules.regaliaScore(input.uniform)
 
@@ -167,7 +173,7 @@ object AcademySimulationEngine {
         val separated = mutableListOf<Cadet>()
         val developed = input.cadets.mapNotNull { c0 ->
             var c = c0
-            Attribute.entries.forEach { a -> c = c.withAttr(a, c.attr(a) + growth(c0, a, attrHours.getValue(a), curriculum.rigor) * SpecialtyRules.growthBoost(c0, a)) }
+            Attribute.entries.forEach { a -> c = c.withAttr(a, c.attr(a) + growth(c0, a, companyHours.getValue(c0.company).getValue(a), curriculum.rigor) * SpecialtyRules.growthBoost(c0, a)) }
             if (c.id in billetIds) c = c.withAttr(Attribute.LEADERSHIP, c.leadership + 0.35 * c.potential * headroom(c.leadership))
 
             val fatigue = c.fatigue + load(curriculum) * 0.9 * fitnessStrain(c.fitness) - recovery * c.fatigue - 15.0
@@ -234,7 +240,12 @@ object AcademySimulationEngine {
             val score = avgDiscipline * 0.5 + academy.honor * 0.3 + regalia * 0.2 + decorations
             val delta = ((score - 55) / 2).roundToInt().coerceIn(-15, 20)
             academy = academy.copy(prestige = (academy.prestige + delta).coerceIn(0, 1000))
+            Intramurals.score(academy, "Intramurals · inspection", Intramurals.inspection(cadets)).let { (a2, l) -> academy = a2; lines += l }
             lines += ReportLine(ReportTone.CEREMONY, "Midterm Inspection scored ${score.roundToInt()} (discipline ${avgDiscipline.roundToInt()}, honor ${academy.honor.roundToInt()}, regalia $regalia, decorations +${decorations.roundToInt()}). Prestige ${Dilemmas.signed(delta)}.")
+        }
+        if (academy.week == Intramurals.FIELD_DAY_WEEK) {
+            title = "Field Day"
+            Intramurals.score(academy, "Field Day", Intramurals.fieldDay(cadets, rng)).let { (a2, l) -> academy = a2; lines += l }
         }
         if (academy.week == AcademyState.WEEKS_PER_SEMESTER) {
             title = "${academy.semester.label} Final Examinations"
@@ -246,6 +257,8 @@ object AcademySimulationEngine {
             academy.billets.filterValues { it !in present }.keys.forEach { lines += ReportLine(ReportTone.WARN, "The ${it.title} billet is now vacant.") }
             academy = academy.copy(billets = academy.billets.filterValues { it in present })
             academy = academy.copy(prestige = (academy.prestige + exam.prestigeDelta).coerceIn(0, 1000))
+            Intramurals.score(academy, "Intramurals · exams", Intramurals.exams(cadets, exam.scores)).let { (a2, l) -> academy = a2; lines += l }
+            Intramurals.score(academy, "Intramurals · conduct", Intramurals.conduct(cadets)).let { (a2, l) -> academy = a2; lines += l }
             val awarded = AwardRules.awardAtFinals(GameState(academy, curriculum, cadets, alumni, input.uniform), exam.scores, rng)
             academy = awarded.state.academy
             cadets = awarded.state.cadets
@@ -281,7 +294,7 @@ object AcademySimulationEngine {
             Dilemmas.roll(next, rng)?.let { id ->
                 val p = Dilemmas.decode(id, next)
                 if (p != null) lines += ReportLine(ReportTone.WARN, "On your desk: ${p.dilemma.title}.")
-                academy = academy.copy(pendingDilemmaId = id)
+                academy = academy.copy(pendingDilemmaId = id, recentDilemmas = (academy.recentDilemmas + id.substringBefore(":")).takeLast(Dilemmas.NO_REPEAT))
             }
         }
 
@@ -417,6 +430,9 @@ object AcademySimulationEngine {
                 boardUsed = emptyMap(),
                 boardAdjourned = false,
                 appointmentsPending = true,
+                sortingPending = true,
+                // A new year: the intramural standings start over
+                companyPoints = emptyMap(),
                 classSizes = academy.classSizes + ((academy.year + 4) to intake)
             ),
             cadets = remaining + plebes,
