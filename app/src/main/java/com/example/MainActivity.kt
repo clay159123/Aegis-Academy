@@ -98,7 +98,12 @@ fun AcademyApp(vm: AcademyViewModel) {
         return
     }
 
-    Scaffold(
+    // Between academic years (and when a career begins) the boards take the whole screen.
+    val boardUp = ui.freshReport == null && (game.academy.sortingPending || game.academy.appointmentsPending || game.academy.squadLeadersPending)
+    if (boardUp) {
+        if (game.academy.sortingPending) com.example.ui.screens.CompanySortingScreen(game, onConfirm = vm::sortPlebes)
+        else com.example.ui.screens.AppointmentsBoard(game, onConfirm = vm::confirmAppointments)
+    } else Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
@@ -141,13 +146,6 @@ fun AcademyApp(vm: AcademyViewModel) {
                 onUniform = vm::setUniform, onConfer = vm::confer, onSettleReview = vm::settleReview, onAdjourn = vm::adjournBoard
             )
         }
-    }
-
-    // Between academic years (and when a career begins) the Appointments Board fills every billet.
-    if (game.academy.sortingPending && ui.freshReport == null) {
-        com.example.ui.screens.CompanySortingScreen(game, onConfirm = vm::sortPlebes)
-    } else if ((game.academy.appointmentsPending || game.academy.squadLeadersPending) && ui.freshReport == null) {
-        com.example.ui.screens.AppointmentsBoard(game, onConfirm = vm::confirmAppointments)
     }
 
     (ui.freshReport ?: openReport)?.let { r ->

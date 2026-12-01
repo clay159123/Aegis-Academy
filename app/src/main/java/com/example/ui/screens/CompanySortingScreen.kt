@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -34,8 +36,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.example.domain.CompanySorting
 import com.example.domain.model.Company
 import com.example.domain.model.GameState
@@ -54,9 +54,11 @@ fun CompanySortingScreen(game: GameState, onConfirm: (Map<String, Company>) -> U
     val plebes = remember(game.cadets) { CompanySorting.plebes(game).sortedBy { it.lastName } }
     val placement = remember { mutableStateMapOf<String, Company>() }
     val cap = CompanySorting.cap(game)
-    Dialog(onDismissRequest = {}, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = false, dismissOnClickOutside = false, decorFitsSystemWindows = false)) {
+    // Drawn in the main window (not a dialog), so the phone's own insets keep the buttons clear of the navigation bar
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+        androidx.activity.compose.BackHandler {}
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+            Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                 Column(Modifier.padding(16.dp)) {
                     Text("THE NEW PLEBES", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
                     Text("Sort ${plebes.size} plebes into the four companies. Each company is known for one thing and trains it a little harder; a plebe does best where his strengths fit. Up to $cap to a company.",
