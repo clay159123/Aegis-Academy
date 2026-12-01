@@ -120,8 +120,8 @@ object AcademySimulationEngine {
             co.trait.trains.forEach { (a, w) -> h[a] = h.getValue(a) + curriculum.hoursFor(co.trait) * w * Company.TRAIT_BONUS }
             h
         }
-        val uniformMorale = UniformRules.moraleEffect(input.uniform)
-        val regalia = UniformRules.regaliaScore(input.uniform)
+        val uniformMorale = UniformRules.moraleEffect(input.uniform, input.academy.year)
+        val regalia = UniformRules.regaliaScore(input.uniform, input.academy.year)
 
         // 1) Treasury
         val ledger = ledger(input)

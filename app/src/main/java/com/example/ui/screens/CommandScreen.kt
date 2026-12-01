@@ -150,7 +150,7 @@ fun CommandScreen(
                     Button(onClick = onOpenAwards, modifier = Modifier.padding(top = 8.dp)) { Text("Convene the Awards Board") }
                 }
             }
-            val vacant = Billet.entries.filter { it !in a.billets }
+            val vacant = Billet.entries.filter { it !in a.billets && (it.squad == null || a.semester == com.example.domain.model.Semester.SPRING) }
             if (vacant.isNotEmpty()) item {
                 StoneCard(title = "Vacant Billets") {
                     Text(

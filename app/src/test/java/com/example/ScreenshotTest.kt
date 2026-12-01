@@ -197,6 +197,16 @@ class ScreenshotTest {
             }
         }
     }
+    @Test fun commanderMarks() {
+        val s = newAcademy(42)
+        shoot("commander") {
+            androidx.compose.foundation.layout.Row {
+                com.example.domain.model.CommanderMark.entries.forEach { m ->
+                    com.example.ui.components.CadetFigure(s.cadets[3], com.example.ui.components.CadetLook(s.uniform.copy(commanderMark = m), com.example.domain.model.CadetRank.FIRST_CAPTAIN, corpsStaff = true, commander = true), androidx.compose.ui.unit.Dp(220f))
+                }
+            }
+        }
+    }
     @Test fun guidons() {
         val s = newAcademy(42).let { it.copy(academy = it.academy.copy(streamers = mapOf(com.example.domain.model.Company.ALPHA to listOf(1, 2, 3), com.example.domain.model.Company.CHARLIE to listOf(4)))) }
         shoot("guidons") {
