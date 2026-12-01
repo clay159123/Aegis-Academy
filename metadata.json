@@ -1,0 +1,6 @@
+{
+  "name": "Aegis Academy",
+  "description": "Senior military academy management game set in the Aegis Ops 2.0 universe.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
