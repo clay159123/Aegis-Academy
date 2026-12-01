@@ -51,20 +51,15 @@ enum class CoatColor(override val title: String, val argb: Long, val shadeArgb: 
 }
 
 enum class TrimColor(override val title: String, val argb: Long, override val cost: Int, override val smart: Int) : UniformOption {
-    BLACK("Black Braid", 0xFF1B1B1D, 1, 10),
+    BLACK("Black", 0xFF1B1B1D, 1, 10),
     CRIMSON("Aegis Crimson", 0xFF8C1D28, 2, 13),
-    BRASS("Brass Braid", 0xFFC49A3C, 3, 12)
+    BRASS("Brass", 0xFFC49A3C, 3, 12)
 }
 
 enum class ButtonStyle(override val title: String, val argb: Long, override val cost: Int, override val smart: Int) : UniformOption {
     BRASS_BALL("Brass Ball", 0xFFD9AE4F, 1, 10),
     AEGIS_CREST("Aegis Crest", 0xFFE0B75A, 2, 13),
     SILVER("Polished Silver", 0xFFD7DBE0, 2, 11)
-}
-
-enum class ButtonRows(override val title: String, val rows: Int, override val cost: Int, override val smart: Int) : UniformOption {
-    SINGLE("Single Row", 1, 0, 7),
-    TRIPLE("Three Rows with Braid", 3, 2, 14)
 }
 
 enum class Trousers(override val title: String, val argb: Long, val stripeArgb: Long?, override val cost: Int, override val smart: Int) : UniformOption {
@@ -80,9 +75,8 @@ enum class Headgear(override val title: String, override val cost: Int, override
 }
 
 enum class Belts(override val title: String, override val cost: Int, override val smart: Int) : UniformOption {
-    CROSS_BELTS("White Cross Belts & Breastplate", 2, 14),
-    WAIST_BELT("White Waist Belt", 1, 9),
-    BLACK_LEATHER("Black Leather Belt", 1, 8)
+    WAIST_BELT("White Waist Belt", 1, 12),
+    BLACK_LEATHER("Black Leather Belt", 1, 9)
 }
 
 enum class FieldPattern(override val title: String, val base: Long, val spots: List<Long>, override val cost: Int, override val smart: Int) : UniformOption {
@@ -130,10 +124,9 @@ data class UniformConfig(
     val coat: CoatColor = CoatColor.CADET_GRAY,
     val trim: TrimColor = TrimColor.BLACK,
     val buttons: ButtonStyle = ButtonStyle.BRASS_BALL,
-    val buttonRows: ButtonRows = ButtonRows.TRIPLE,
     val trousers: Trousers = Trousers.GRAY_BLACK_STRIPE,
     val headgear: Headgear = Headgear.SHAKO,
-    val belts: Belts = Belts.CROSS_BELTS,
+    val belts: Belts = Belts.WAIST_BELT,
     val fieldPattern: FieldPattern = FieldPattern.AEGIS_DIGITAL,
     val fieldCover: FieldCover = FieldCover.PATROL_CAP,
     val ranks: Map<CadetRank, RankRegalia> = DEFAULT_RANKS
@@ -141,7 +134,7 @@ data class UniformConfig(
     fun regalia(r: CadetRank): RankRegalia = ranks[r] ?: RankRegalia()
 
     /** The academy-wide parade and field options, for costing and scoring. */
-    val academyOptions: List<UniformOption> get() = listOf(coat, trim, buttons, buttonRows, trousers, headgear, belts, fieldPattern, fieldCover)
+    val academyOptions: List<UniformOption> get() = listOf(coat, trim, buttons, trousers, headgear, belts, fieldPattern, fieldCover)
 
     companion object {
         /** The West Point tradition with an Aegis touch: crimson sashes and sabres for cadet officers. */

@@ -215,6 +215,22 @@ private fun DossierDialog(game: GameState, c: Cadet, billet: Billet?, onMentor: 
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (c.onProbation || exam < AcademySimulationEngine.PROBATION_SCORE + 5) extra.negative else MaterialTheme.colorScheme.onSurface
                 )
+                val held = c.awards.filterValues { it > 0 }
+                if (held.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    SectionLabel("Awards")
+                    held.forEach { (award, n) ->
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
+                            com.example.ui.screens.AwardIcon(award, n, 36.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text(award.title + when {
+                                award == com.example.domain.model.Award.MARKSMANSHIP -> " (${com.example.domain.AwardRules.gradeTitle(n)})"
+                                n > 1 -> " ×$n"
+                                else -> ""
+                            }, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
                 Spacer(Modifier.height(10.dp))
                 HorizontalDivider()
                 SectionLabel("Mentor this cadet")

@@ -65,6 +65,44 @@ object AcademyActions {
     fun vacate(state: GameState, billet: Billet): GameState =
         state.copy(academy = state.academy.copy(billets = state.academy.billets - billet))
 
+    /** Confers a board award on one of the board's candidates, within the annual limit. */
+    fun confer(state: GameState, award: com.example.domain.model.Award, cadetId: String): Outcome {
+        if (!award.isBoard) return Outcome.Refused("${award.title} is earned, not conferred.")
+        if (AwardRules.remaining(state.academy, award) <= 0) return Outcome.Refused("This year's ${award.title} allotment is used.")
+        val cadet = state.cadet(cadetId) ?: return Outcome.Refused("That cadet is no longer at the academy.")
+        if (AwardRules.candidates(state, award).none { it.id == cadetId }) return Outcome.Refused("${cadet.formalName} is not on the board's list for ${award.title}.")
+        val pinned = AwardRules.pin(state, cadetId, award)
+        val used = state.academy.boardUsed + (award to (state.academy.boardUsed[award] ?: 0) + 1)
+        return Outcome.Ok(pinned.copy(academy = pinned.academy.copy(boardUsed = used)), "${award.title} conferred on ${cadet.formalName}.")
+    }
+
+    /** Settles a conduct review: revoke the award (honor up, cadet morale down) or let it stand (honor down). */
+    fun settleReview(state: GameState, index: Int, revoke: Boolean): Outcome {
+        val review = state.academy.reviews.getOrNull(index) ?: return Outcome.Refused("That review is closed.")
+        val rest = state.academy.reviews.filterIndexed { i, _ -> i != index }
+        val cadet = state.cadet(review.cadetId)
+            ?: return Outcome.Ok(state.copy(academy = state.academy.copy(reviews = rest)), "Review closed.")
+        val a = state.academy
+        return if (revoke) {
+            val held = cadet.awards[review.award] ?: 0
+            val left = if (review.award.repeatable) held - 1 else 0
+            val updated = cadet.copy(
+                awards = if (left > 0) cadet.awards + (review.award to left) else cadet.awards - review.award,
+                morale = (cadet.morale - AwardRules.REVOKE_MORALE).coerceAtLeast(0.0)
+            )
+            Outcome.Ok(
+                state.copy(
+                    cadets = state.cadets.map { if (it.id == cadet.id) updated else it },
+                    academy = a.copy(reviews = rest, honor = (a.honor + AwardRules.REVOKE_HONOR).coerceAtMost(100.0))
+                ),
+                "${review.award.title} revoked from ${cadet.formalName}."
+            )
+        } else Outcome.Ok(
+            state.copy(academy = a.copy(reviews = rest, honor = (a.honor - AwardRules.STAND_HONOR).coerceAtLeast(0.0))),
+            "${cadet.formalName} keeps the ${review.award.title}."
+        )
+    }
+
     fun resolveDilemma(state: GameState, choiceIndex: Int): Outcome {
         val pending = Dilemmas.decode(state.academy.pendingDilemmaId, state)
             ?: return Outcome.Refused("No decision is waiting.")

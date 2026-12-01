@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.Checkroom
+import androidx.compose.material.icons.filled.MilitaryTech
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -44,7 +44,8 @@ import com.example.ui.screens.AcademicsScreen
 import com.example.ui.screens.BriefingDialog
 import com.example.ui.screens.CommandScreen
 import com.example.ui.screens.CorpsScreen
-import com.example.ui.screens.UniformStudioScreen
+import com.example.ui.screens.RegaliaPage
+import com.example.ui.screens.RegaliaScreen
 import com.example.ui.theme.AegisAcademyTheme
 import com.example.ui.viewmodel.AcademyViewModel
 
@@ -62,13 +63,14 @@ private enum class Tab(val title: String, val icon: ImageVector) {
     COMMAND("Command", Icons.Filled.AccountBalance),
     ACADEMICS("Academics", Icons.AutoMirrored.Filled.MenuBook),
     CORPS("Corps", Icons.Filled.Groups),
-    UNIFORMS("Uniforms", Icons.Filled.Checkroom)
+    REGALIA("Regalia", Icons.Filled.MilitaryTech)
 }
 
 @Composable
 fun AcademyApp(vm: AcademyViewModel) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(Tab.COMMAND) }
+    var regaliaPage by rememberSaveable { mutableStateOf(RegaliaPage.UNIFORM) }
     var openReport by remember { mutableStateOf<WeeklyReport?>(null) }
     val snackbar = remember { SnackbarHostState() }
 
@@ -118,11 +120,15 @@ fun AcademyApp(vm: AcademyViewModel) {
                 onResolveDilemma = vm::resolveDilemma,
                 onOpenReport = { openReport = it },
                 onOpenCorps = { tab = Tab.CORPS },
+                onOpenAwards = { tab = Tab.REGALIA; regaliaPage = RegaliaPage.AWARDS },
                 onNewCareer = vm::startNewCareer
             )
             Tab.ACADEMICS -> AcademicsScreen(game, padding, onSetHours = vm::setHours, onSetRigor = vm::setRigor)
             Tab.CORPS -> CorpsScreen(game, padding, onMentor = vm::mentor, onAppoint = vm::appoint, onVacate = vm::vacate)
-            Tab.UNIFORMS -> UniformStudioScreen(game, padding, onChange = vm::setUniform)
+            Tab.REGALIA -> RegaliaScreen(
+                game, padding, regaliaPage, onPage = { regaliaPage = it },
+                onUniform = vm::setUniform, onConfer = vm::confer, onSettleReview = vm::settleReview
+            )
         }
     }
 

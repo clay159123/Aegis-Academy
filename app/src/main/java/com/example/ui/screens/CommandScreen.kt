@@ -67,6 +67,7 @@ fun CommandScreen(
     onResolveDilemma: (Int) -> Unit,
     onOpenReport: (WeeklyReport) -> Unit,
     onOpenCorps: () -> Unit,
+    onOpenAwards: () -> Unit,
     onNewCareer: () -> Unit
 ) {
     val a = game.academy
@@ -113,6 +114,21 @@ fun CommandScreen(
                             }
                         }
                     }
+                }
+            }
+            if (a.reviews.isNotEmpty()) item {
+                StoneCard(title = "Conduct Reviews") {
+                    Text("${a.reviews.size} award ${if (a.reviews.size == 1) "holder's conduct is" else "holders' conduct is"} under review. Decide whether to revoke.",
+                        style = MaterialTheme.typography.bodyMedium)
+                    TextButton(onClick = onOpenAwards) { Text("Open reviews") }
+                }
+            }
+            val boardLeft = com.example.domain.model.Award.entries.filter { it.isBoard }.sumOf { com.example.domain.AwardRules.remaining(a, it) }
+            if (boardLeft > 0 && a.semester == Semester.SPRING && a.week >= 8) item {
+                StoneCard(title = "Awards Board") {
+                    Text("$boardLeft board ${if (boardLeft == 1) "award remains" else "awards remain"} to confer before Commissioning. Unused allotments lapse.",
+                        style = MaterialTheme.typography.bodyMedium)
+                    TextButton(onClick = onOpenAwards) { Text("Convene the board") }
                 }
             }
             val vacant = Billet.entries.filter { it !in a.billets }

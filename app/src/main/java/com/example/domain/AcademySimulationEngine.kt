@@ -119,7 +119,7 @@ object AcademySimulationEngine {
             val fatigue = c.fatigue + load(curriculum) * 0.9 * fitnessStrain(c.fitness) - 0.25 * c.fatigue - 15.0
             c = c.copy(fatigue = fatigue.coerceIn(0.0, 100.0))
 
-            val target = 62.0 + (academy.honor - 50) * 0.15 + fcMorale + uniformMorale + companyLead.getValue(c.company) -
+            val target = 62.0 + (academy.honor - 50) * 0.15 + fcMorale + uniformMorale + AwardRules.moraleBonus(c) + companyLead.getValue(c.company) -
                 c.fatigue * 0.35 - (if (c.onProbation) 8.0 else 0.0)
             val morale = c.morale + (target - c.morale) * 0.2 + rng.nextDouble(-2.0, 2.0)
             c = c.copy(morale = morale.coerceIn(0.0, 100.0))
@@ -161,10 +161,11 @@ object AcademySimulationEngine {
         // 5) Milestones
         if (academy.week == AcademyState.MIDTERM_WEEK) {
             title = "Midterm Inspection"
-            val score = avgDiscipline * 0.5 + academy.honor * 0.3 + regalia * 0.2
+            val decorations = AwardRules.inspectionBonus(input)
+            val score = avgDiscipline * 0.5 + academy.honor * 0.3 + regalia * 0.2 + decorations
             val delta = ((score - 55) / 2).roundToInt().coerceIn(-15, 20)
             academy = academy.copy(prestige = (academy.prestige + delta).coerceIn(0, 1000))
-            lines += ReportLine(ReportTone.CEREMONY, "Midterm Inspection scored ${score.roundToInt()} (discipline ${avgDiscipline.roundToInt()}, honor ${academy.honor.roundToInt()}, regalia $regalia). Prestige ${Dilemmas.signed(delta)}.")
+            lines += ReportLine(ReportTone.CEREMONY, "Midterm Inspection scored ${score.roundToInt()} (discipline ${avgDiscipline.roundToInt()}, honor ${academy.honor.roundToInt()}, regalia $regalia, decorations +${decorations.roundToInt()}). Prestige ${Dilemmas.signed(delta)}.")
         }
         if (academy.week == AcademyState.WEEKS_PER_SEMESTER) {
             title = "${academy.semester.label} Final Examinations"
@@ -172,6 +173,10 @@ object AcademySimulationEngine {
             cadets = exam.cadets
             lines += exam.lines
             academy = academy.copy(prestige = (academy.prestige + exam.prestigeDelta).coerceIn(0, 1000))
+            val awarded = AwardRules.awardAtFinals(GameState(academy, curriculum, cadets, alumni, input.uniform), exam.scores, rng)
+            academy = awarded.state.academy
+            cadets = awarded.state.cadets
+            lines += awarded.lines
             if (academy.semester == Semester.SPRING) {
                 title = "Commissioning Week"
                 val grad = commission(academy, cadets, alumni, rng)
@@ -181,6 +186,11 @@ object AcademySimulationEngine {
                 lines += grad.lines
             }
         }
+
+        // Awards whose holders' conduct or standing has slipped go to review
+        val reviewed = AwardRules.flagReviews(input, AwardRules.pruneReviews(GameState(academy, curriculum, cadets, alumni, input.uniform)))
+        academy = reviewed.first.academy
+        lines += reviewed.second
 
         // 6) Advance the calendar
         academy = when {
@@ -221,23 +231,23 @@ object AcademySimulationEngine {
      */
     fun examScore(c: Cadet): Double = c.academics - c.classYear.ordinal * 6.0 - (if (c.fatigue > 60) 8.0 else 0.0)
 
-    const val DEANS_LIST_SCORE = 62.0
+    const val DEANS_LIST_SCORE = 54.0
 
-    private data class ExamResult(val cadets: List<Cadet>, val lines: List<ReportLine>, val prestigeDelta: Int)
+    private data class ExamResult(val cadets: List<Cadet>, val lines: List<ReportLine>, val prestigeDelta: Int, val scores: Map<String, Double>)
 
     private fun finals(cadets: List<Cadet>, rng: Random): ExamResult {
-        if (cadets.isEmpty()) return ExamResult(cadets, emptyList(), 0)
-        var deansList = 0
+        if (cadets.isEmpty()) return ExamResult(cadets, emptyList(), 0, emptyMap())
+        val scores = mutableMapOf<String, Double>()
         var newProbation = 0
         var dismissed = 0
         var cleared = 0
         val after = cadets.mapNotNull { c ->
             val score = examScore(c) + rng.nextDouble(-8.0, 8.0)
+            scores[c.id] = score
             when {
                 score < PROBATION_SCORE && c.onProbation -> { dismissed++; null }
                 score < PROBATION_SCORE -> { newProbation++; c.copy(onProbation = true) }
                 else -> {
-                    if (score >= DEANS_LIST_SCORE) deansList++
                     if (c.onProbation) cleared++
                     c.copy(onProbation = false)
                 }
@@ -246,11 +256,10 @@ object AcademySimulationEngine {
         val avg = cadets.averageOf { it.academics }
         val delta = ((avg - 45) / 2).roundToInt().coerceIn(-10, 15)
         val lines = mutableListOf(ReportLine(ReportTone.CEREMONY, "Final examinations: corps average ${avg.roundToInt()}. Prestige ${Dilemmas.signed(delta)}."))
-        if (deansList > 0) lines += ReportLine(ReportTone.GOOD, "$deansList ${if (deansList == 1) "cadet" else "cadets"} named to the Dean's List.")
         if (cleared > 0) lines += ReportLine(ReportTone.GOOD, "$cleared ${if (cleared == 1) "cadet" else "cadets"} cleared academic probation.")
         if (newProbation > 0) lines += ReportLine(ReportTone.WARN, "$newProbation ${if (newProbation == 1) "cadet" else "cadets"} placed on academic probation.")
         if (dismissed > 0) lines += ReportLine(ReportTone.BAD, "$dismissed ${if (dismissed == 1) "cadet" else "cadets"} failed a second term on probation and left the academy.")
-        return ExamResult(after, lines, delta)
+        return ExamResult(after, lines, delta, scores.filterKeys { id -> after.any { it.id == id } })
     }
 
     private data class GradResult(val academy: AcademyState, val cadets: List<Cadet>, val alumni: List<Alumnus>, val lines: List<ReportLine>)
@@ -264,6 +273,7 @@ object AcademySimulationEngine {
             val honors = buildList {
                 if (i == 0) add("Distinguished Graduate") else if (i < honorCut + 1) add("Honor Graduate")
                 if (c.id == firstCaptainId) add("First Captain")
+                addAll(AwardRules.honorsText(c))
             }.joinToString(" · ")
             Alumnus(
                 id = "a${academy.year}_${c.id}",
@@ -276,7 +286,8 @@ object AcademySimulationEngine {
             )
         }
         val quality = if (graduates.isEmpty()) 0.0 else graduates.map { it.overall }.average()
-        val prestigeGain = (graduates.size * ((quality - 50) / 6)).roundToInt().coerceIn(-20, 60)
+        val prestigeGain = (graduates.size * ((quality - 50) / 6)).roundToInt().coerceIn(-20, 60) +
+            AwardRules.commissioningPrestige(firsties)
         val grant = graduates.size * COMMISSIONING_GRANT
         lines += ReportLine(ReportTone.CEREMONY, "The Class of Year ${academy.year} commissioned ${graduates.size} officers into Aegis Command (average ${quality.roundToInt()}).")
         graduates.firstOrNull()?.let { lines += ReportLine(ReportTone.CEREMONY, "Distinguished Graduate: ${it.name}, ${it.branch.title}.") }
@@ -315,7 +326,9 @@ object AcademySimulationEngine {
                 treasury = academy.treasury + grant,
                 prestige = prestige,
                 commissionedTotal = academy.commissionedTotal + graduates.size,
-                billets = billets
+                billets = billets,
+                // A new academic year: the awards board starts fresh
+                boardUsed = emptyMap()
             ),
             cadets = remaining + plebes,
             alumni = alumni + graduates,

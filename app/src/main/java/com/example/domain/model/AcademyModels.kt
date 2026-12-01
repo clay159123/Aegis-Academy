@@ -66,8 +66,15 @@ data class Cadet(
     val demerits: Int = 0,
     val onProbation: Boolean = false,
     /** Academic week number (absolute) this cadet was last mentored, to stop repeat mentoring in one week. */
-    val lastMentoredTurn: Int = -1
+    val lastMentoredTurn: Int = -1,
+    /** Awards held: count for repeatable ribbons, grade (1..3) for Marksmanship, 1 otherwise. */
+    val awards: Map<Award, Int> = emptyMap(),
+    /** Consecutive terms finished without a demerit (Honor Code Ribbon). */
+    val cleanTerms: Int = 0
 ) {
+    fun holds(a: Award) = (awards[a] ?: 0) > 0
+    val awardCount: Int get() = awards.values.count { it > 0 }
+
     val fullName: String get() = "$firstName $lastName"
     val formalName: String get() = "Cadet $lastName"
 
@@ -161,7 +168,11 @@ data class AcademyState(
     /** The week's mentoring sessions left. */
     val mentorshipsLeft: Int = MENTORSHIPS_PER_WEEK,
     val billets: Map<Billet, String> = emptyMap(),
-    val rngSeed: Long = 1L
+    val rngSeed: Long = 1L,
+    /** Board awards conferred this academic year. */
+    val boardUsed: Map<Award, Int> = emptyMap(),
+    /** Awards called into question, awaiting the Commandant's decision. */
+    val reviews: List<AwardReview> = emptyList()
 ) {
     /** A running week counter across the whole career (1-based). */
     val turn: Int get() = (year - 1) * WEEKS_PER_YEAR + (if (semester == Semester.SPRING) WEEKS_PER_SEMESTER else 0) + week

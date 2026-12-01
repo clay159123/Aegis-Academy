@@ -36,7 +36,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.example.domain.UniformRules
 import com.example.domain.model.Belts
-import com.example.domain.model.ButtonRows
 import com.example.domain.model.ButtonStyle
 import com.example.domain.model.Cadet
 import com.example.domain.model.CadetRank
@@ -135,9 +134,8 @@ fun UniformStudioScreen(game: GameState, contentPadding: PaddingValues, onChange
             item {
                 StoneCard(title = "Dress Coat") {
                     OptionGroup("Coat", CoatColor.entries, u.coat) { onChange(u.copy(coat = it)) }
-                    OptionGroup("Braid & collar trim", TrimColor.entries, u.trim) { onChange(u.copy(trim = it)) }
+                    OptionGroup("Collar & cuff trim", TrimColor.entries, u.trim) { onChange(u.copy(trim = it)) }
                     OptionGroup("Buttons", ButtonStyle.entries, u.buttons) { onChange(u.copy(buttons = it)) }
-                    OptionGroup("Button front", ButtonRows.entries, u.buttonRows) { onChange(u.copy(buttonRows = it)) }
                 }
             }
             item {

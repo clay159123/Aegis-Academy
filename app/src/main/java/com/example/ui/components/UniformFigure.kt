@@ -11,8 +11,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.lerp
 import com.example.domain.UniformRules
+import com.example.domain.model.Award
 import com.example.domain.model.Belts
-import com.example.domain.model.ButtonRows
 import com.example.domain.model.Cadet
 import com.example.domain.model.CadetRank
 import com.example.domain.model.FieldCover
@@ -51,7 +51,7 @@ private val WhiteShade = Color(0xFFD9D6CF)
 
 /**
  * Draws a standing cadet inside [box] (width:height 1:2.4), front view, arms at the sides.
- * Parade: West Point–style dress coatee with braid-linked button rows, standing collar, sleeve chevrons
+ * Parade: West Point–style dress coatee with a single column of brass buttons, standing collar, sleeve chevrons
  * for rank and service hashmarks for class year, belts, officer sash and sabre, trousers and headgear
  * with plume. Field: camouflage blouse and trousers, boots and a field cover.
  */
@@ -144,7 +144,7 @@ fun DrawScope.drawCadetFigure(box: Rect, cadet: Cadet, look: CadetLook) {
     // Neck: visible between the chin and the collar, as in Aegis Ops
     drawRect(skinShadow, Offset(x(0.445f), y(0.16f)), Size(W * 0.11f, H * 0.04f))
 
-    if (field) drawFieldDetails(box, look) else drawParadeDetails(box, cadet, look, trim)
+    if (field) { drawFieldDetails(box, look); drawFieldBadges(box, cadet) } else drawParadeDetails(box, cadet, look, trim)
 
     // ---- Head and headgear ----
     // Head proportions follow Aegis Ops: shoulders about 2.5 head-widths across
@@ -174,21 +174,8 @@ private fun DrawScope.drawParadeDetails(box: Rect, cadet: Cadet, look: CadetLook
     drawPath(collar, trim)
     for (s in listOf(-1f, 1f)) drawCircle(Brass, radius = W * 0.011f, center = Offset(x(0.5f + s * 0.05f), y(0.199f)))
 
-    // Buttons, joined by braid on the three-row coatee
-    val levels = 7
-    fun rowX(side: Int, i: Int): Float {
-        if (side == 0) return 0.5f
-        val top = 0.11f; val bottom = 0.06f
-        return 0.5f + side * (top + (bottom - top) * i / (levels - 1f))
-    }
-    fun rowY(i: Int) = 0.225f + i * 0.033f
-    if (u.buttonRows == ButtonRows.TRIPLE) {
-        for (i in 0 until levels) drawLine(trim, Offset(x(rowX(-1, i)), y(rowY(i))), Offset(x(rowX(1, i)), y(rowY(i))), strokeWidth = W * 0.012f)
-        for (side in listOf(-1, 0, 1)) for (i in 0 until levels) drawButton(Offset(x(rowX(side, i)), y(rowY(i))), W * 0.016f, button, u.buttons == com.example.domain.model.ButtonStyle.AEGIS_CREST)
-    } else {
-        drawLine(trim, Offset(x(0.5f), y(0.2f)), Offset(x(0.5f), y(0.455f)), strokeWidth = W * 0.01f)
-        for (i in 0 until 6) drawButton(Offset(x(0.5f), y(0.23f + i * 0.04f)), W * 0.017f, button, u.buttons == com.example.domain.model.ButtonStyle.AEGIS_CREST)
-    }
+    // A single column of brass buttons down the center
+    for (i in 0 until 7) drawButton(Offset(x(0.5f), y(0.226f + i * 0.031f)), W * 0.017f, button, u.buttons == com.example.domain.model.ButtonStyle.AEGIS_CREST)
 
     // Rank chevrons on both upper sleeves
     val insignia = Color(regalia.insignia.argb)
@@ -217,41 +204,10 @@ private fun DrawScope.drawParadeDetails(box: Rect, cadet: Cadet, look: CadetLook
 
     // Belts
     val beltColor = if (u.belts == Belts.BLACK_LEATHER) ShoeBlack else White
-    if (u.belts == Belts.CROSS_BELTS) {
-        val strap = W * 0.04f
-        // Each strap runs from the opposite hip up and over the crest of the shoulder to the back.
-        val a = Offset(x(0.30f), y(0.196f)); val b = Offset(x(0.66f), y(0.425f))
-        for (side in listOf(-1f, 1f)) {
-            fun sx(f: Float) = x(0.5f + side * (f - 0.5f))
-            val edge = Color(0xFFB9B5AC)
-            val top = Offset(sx(0.30f), y(0.196f))
-            val end = Offset(sx(0.66f), y(0.425f))
-            drawLine(edge, top, end, strokeWidth = strap + W * 0.008f)
-            // Over the shoulder: the strap rides up onto the crest and bends away toward the back
-            // Hugging the shoulder line, raised only by the strap's own thickness
-            val over = Path().apply {
-                moveTo(sx(0.266f), y(0.212f))
-                lineTo(sx(0.268f), y(0.2025f))
-                quadraticTo(sx(0.30f), y(0.1955f), sx(0.336f), y(0.1905f))
-                lineTo(sx(0.34f), y(0.199f))
-                lineTo(sx(0.31f), y(0.214f))
-                close()
-            }
-            drawPath(over, edge, style = Stroke(W * 0.007f))
-            drawPath(over, White)
-            drawLine(White, top, end, strokeWidth = strap)
-            // The fold where it turns over the crest toward the back
-            drawLine(WhiteShade, Offset(sx(0.272f), y(0.2055f)), Offset(sx(0.334f), y(0.1955f)), strokeWidth = W * 0.007f, cap = StrokeCap.Round)
-        }
-        // Breastplate exactly where the belts cross
-        val t = (x(0.5f) - a.x) / (b.x - a.x)
-        val cross = Offset(x(0.5f), a.y + (b.y - a.y) * t)
-        drawCircle(Brass, radius = W * 0.04f, center = cross)
-        drawCircle(BrassDark, radius = W * 0.04f, center = cross, style = Stroke(W * 0.006f))
-        drawStar(cross, W * 0.022f, BrassDark)
-    }
     drawRect(beltColor, Offset(x(0.315f), y(0.415f)), Size(W * 0.37f, H * 0.022f))
     drawRect(Brass, Offset(x(0.465f), y(0.413f)), Size(W * 0.07f, H * 0.026f))
+
+    drawParadeAwards(box, cadet)
 
     // Officer's sash: around the waist, knotted at the left hip with tassels
     regalia.sash.argb?.let { argb ->
@@ -453,4 +409,110 @@ private fun DrawScope.drawShield(center: Offset, w: Float, color: Color) {
         close()
     }
     drawPath(p, color)
+}
+
+/** Ribbon order of precedence, highest first. */
+val RIBBON_ORDER = listOf(
+    Award.SUPERINTENDENTS_LAUREL, Award.COMMANDANTS_COMMENDATION, Award.HONOR_CODE,
+    Award.DEANS_LIST, Award.LEADERSHIP, Award.IRON_CRUCIBLE
+)
+val BADGE_ORDER = listOf(Award.MARKSMANSHIP, Award.FIELD_DOCTRINE, Award.PHYSICAL_EXCELLENCE)
+
+/** A ribbon bar: stripes run edge to center and are mirrored. Repeats add small brass stars. */
+fun DrawScope.drawRibbonBar(topLeft: Offset, size: Size, award: Award, count: Int) {
+    val bands = award.stripes + award.stripes.dropLast(1).reversed()
+    val bw = size.width / bands.size
+    bands.forEachIndexed { i, argb -> drawRect(Color(argb), Offset(topLeft.x + i * bw, topLeft.y), Size(bw + 0.5f, size.height)) }
+    drawRect(Color.Black.copy(alpha = 0.25f), topLeft, size, style = Stroke(size.height * 0.08f))
+    val stars = (count - 1).coerceIn(0, 3)
+    for (i in 0 until stars) {
+        val cx = topLeft.x + size.width * (0.5f + (i - (stars - 1) / 2f) * 0.28f)
+        drawStar(Offset(cx, topLeft.y + size.height / 2), size.height * 0.42f, Brass)
+    }
+}
+
+/** Metal skill badge icon. [grade] picks the Marksmanship bar count. */
+fun DrawScope.drawBadge(center: Offset, r: Float, award: Award, grade: Int, subdued: Boolean = false) {
+    val metal = if (subdued) Color(0xFF2B2E2A) else when (award) {
+        Award.MARKSMANSHIP -> Color(0xFFC9CED4)
+        Award.FIELD_DOCTRINE -> Color(0xFFB08A4E)
+        else -> Brass
+    }
+    val dark = if (subdued) Color(0xFF151715) else lerp(metal, Color.Black, 0.4f)
+    when (award) {
+        Award.MARKSMANSHIP -> {
+            // Crossed rifles over a target, with a bar per grade below
+            drawCircle(metal, radius = r * 0.62f, center = center)
+            drawCircle(dark, radius = r * 0.36f, center = center, style = Stroke(r * 0.14f))
+            drawCircle(dark, radius = r * 0.12f, center = center)
+            drawLine(metal, Offset(center.x - r, center.y - r * 0.7f), Offset(center.x + r, center.y + r * 0.7f), strokeWidth = r * 0.2f)
+            drawLine(metal, Offset(center.x + r, center.y - r * 0.7f), Offset(center.x - r, center.y + r * 0.7f), strokeWidth = r * 0.2f)
+            repeat(grade.coerceIn(1, 3)) { i ->
+                drawLine(metal, Offset(center.x - r * 0.55f, center.y + r * (1.05f + i * 0.3f)), Offset(center.x + r * 0.55f, center.y + r * (1.05f + i * 0.3f)), strokeWidth = r * 0.18f)
+            }
+        }
+        Award.FIELD_DOCTRINE -> {
+            // Compass rose
+            drawCircle(metal, radius = r * 0.85f, center = center, style = Stroke(r * 0.18f))
+            val p = Path().apply {
+                moveTo(center.x, center.y - r); lineTo(center.x + r * 0.22f, center.y); lineTo(center.x, center.y + r)
+                lineTo(center.x - r * 0.22f, center.y); close()
+            }
+            drawPath(p, metal)
+            drawLine(metal, Offset(center.x - r, center.y), Offset(center.x + r, center.y), strokeWidth = r * 0.16f)
+        }
+        else -> {
+            // Star in a laurel ring
+            drawCircle(metal, radius = r * 0.9f, center = center, style = Stroke(r * 0.2f))
+            drawStar(center, r * 0.62f, metal)
+        }
+    }
+}
+
+private fun DrawScope.drawParadeAwards(box: Rect, cadet: Cadet) {
+    val W = box.width; val H = box.height
+    fun x(f: Float) = box.left + W * f
+    fun y(f: Float) = box.top + H * f
+    // Ribbon rack on the cadet's left breast (viewer's right), three to a row, building upward
+    val ribbons = RIBBON_ORDER.filter { cadet.holds(it) }
+    // Ribbon proportions follow Aegis Ops: about a fifth of a head wide and 3.5 times wider than tall
+    val rw = W * 0.042f; val rh = H * 0.005f; val gap = W * 0.0028f; val gapY = H * 0.0015f
+    val baseY = y(0.258f)
+    ribbons.chunked(3).forEachIndexed { row, chunk ->
+        val rowW = chunk.size * rw + (chunk.size - 1) * gap
+        val left = x(0.672f) - rowW / 2
+        chunk.forEachIndexed { i, a ->
+            drawRibbonBar(Offset(left + i * (rw + gap), baseY - (row + 1) * (rh + gapY)), Size(rw, rh), a, cadet.awards[a] ?: 0)
+        }
+    }
+    // Skill badges pinned below the rack
+    val badges = BADGE_ORDER.filter { cadet.holds(it) }
+    badges.forEachIndexed { i, a ->
+        val cx = x(0.672f) + (i - (badges.size - 1) / 2f) * W * 0.04f
+        drawBadge(Offset(cx, y(0.268f)), W * 0.014f, a, cadet.awards[a] ?: 1)
+    }
+    // Unit award on the right breast (viewer's left), in a brass frame
+    if (cadet.holds(Award.HONOR_COMPANY)) {
+        val tl = Offset(x(0.328f) - rw / 2, baseY - rh - gapY)
+        drawRect(Brass, Offset(tl.x - W * 0.004f, tl.y - W * 0.004f), Size(rw + W * 0.008f, rh + W * 0.008f))
+        drawRibbonBar(tl, Size(rw, rh), Award.HONOR_COMPANY, 1)
+    }
+    // Cadet of the Year: worn at the neck on a crimson ribbon
+    if (cadet.holds(Award.CADET_OF_THE_YEAR)) {
+        val crimson = Color(0xFFA6232F)
+        drawLine(crimson, Offset(x(0.455f), y(0.2f)), Offset(x(0.5f), y(0.232f)), strokeWidth = W * 0.016f)
+        drawLine(crimson, Offset(x(0.545f), y(0.2f)), Offset(x(0.5f), y(0.232f)), strokeWidth = W * 0.016f)
+        drawCircle(Brass, radius = W * 0.026f, center = Offset(x(0.5f), y(0.243f)))
+        drawStar(Offset(x(0.5f), y(0.243f)), W * 0.018f, BrassDark)
+    }
+}
+
+/** On the field uniform only skill badges show, as subdued cloth patches above the left pocket. */
+private fun DrawScope.drawFieldBadges(box: Rect, cadet: Cadet) {
+    val W = box.width; val H = box.height
+    val badges = BADGE_ORDER.filter { cadet.holds(it) }
+    badges.forEachIndexed { i, a ->
+        val cx = box.left + W * (0.62f + (i - (badges.size - 1) / 2f) * 0.042f)
+        drawBadge(Offset(cx, box.top + H * 0.241f), W * 0.014f, a, cadet.awards[a] ?: 1, subdued = true)
+    }
 }

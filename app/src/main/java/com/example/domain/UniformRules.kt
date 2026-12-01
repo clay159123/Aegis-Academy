@@ -39,8 +39,8 @@ object UniformRules {
 
     /** Smartness of the parade uniform's academy-wide pieces, 0..70. */
     fun paradeSmartness(u: UniformConfig): Double {
-        val sum = listOf(u.coat, u.trim, u.buttons, u.buttonRows, u.trousers, u.headgear, u.belts).sumOf { it.smart }
-        return ((sum - 60) / 35.0 * 70.0).coerceIn(0.0, 70.0)
+        val sum = listOf(u.coat, u.trim, u.buttons, u.trousers, u.headgear, u.belts).sumOf { it.smart }
+        return ((sum - 52) / 27.0 * 70.0).coerceIn(0.0, 70.0)
     }
 
     /**
