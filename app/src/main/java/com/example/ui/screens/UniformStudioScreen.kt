@@ -123,7 +123,7 @@ fun UniformStudioScreen(game: GameState, contentPadding: PaddingValues, onChange
                                 .padding(6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            CadetFigure(mannequin(r), CadetLook(u, r, mode), 170.dp)
+                            CadetFigure(mannequin(r), CadetLook(u, r, mode, specialty = com.example.domain.model.Specialty.entries.getOrNull(r.ordinal - 1)), 170.dp)
                             Text(r.short, style = MaterialTheme.typography.labelSmall, color = if (isSel) extra.brass else MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
@@ -138,6 +138,15 @@ fun UniformStudioScreen(game: GameState, contentPadding: PaddingValues, onChange
                     OptionGroup("Coat", CoatColor.entries, u.coat, qm) { onChange(u.copy(coat = it)) }
                     OptionGroup("Collar & cuff trim", TrimColor.entries, u.trim, qm) { onChange(u.copy(trim = it)) }
                     OptionGroup("Buttons", ButtonStyle.entries, u.buttons, qm) { onChange(u.copy(buttons = it)) }
+                }
+            }
+            item {
+                StoneCard(title = "Specialty Markings") {
+                    Text("How each cadet's specialty shows on parade. Undeclared cadets wear plain brass.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OptionGroup("Style", com.example.domain.model.SpecialtyMark.entries, u.specialtyMark, qm) { onChange(u.copy(specialtyMark = it)) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                        com.example.domain.model.Specialty.entries.forEach { sp -> Pill(sp.title, specialtyInk(sp)) }
+                    }
                 }
             }
             item {

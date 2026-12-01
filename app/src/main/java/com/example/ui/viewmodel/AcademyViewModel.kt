@@ -96,6 +96,10 @@ class AcademyViewModel(app: Application) : AndroidViewModel(app) {
             is AcademyActions.Outcome.Refused -> _ui.update { it.copy(message = o.reason) }
         } }
     }
+    fun approveSpecialty(id: String) { _ui.value.game?.let { apply(AcademyActions.approveSpecialty(it, id)) } }
+    fun denySpecialty(id: String) { _ui.value.game?.let { apply(AcademyActions.denySpecialty(it, id)) } }
+    fun assignSpecialty(id: String, sp: com.example.domain.model.Specialty) { _ui.value.game?.let { apply(AcademyActions.assignSpecialty(it, id, sp)) } }
+    fun separate(id: String) { _ui.value.game?.let { apply(AcademyActions.separate(it, id)) } }
     fun rush(b: com.example.domain.model.Building) { _ui.value.game?.let { apply(AcademyActions.rush(it, b)) } }
     fun build(b: com.example.domain.model.Building) { _ui.value.game?.let { apply(AcademyActions.build(it, b)) } }
     fun mentor(cadetId: String, a: Attribute) { _ui.value.game?.let { apply(AcademyActions.mentor(it, cadetId, a)) } }

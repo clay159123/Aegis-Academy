@@ -17,7 +17,10 @@ object StarterAcademy {
         var n = 0
         val cadets = ClassYear.entries.flatMap { year ->
             List(CADETS_PER_CLASS) { i ->
-                CadetFactory.create(rng, "c${++n}", year, Company.entries[i % Company.entries.size])
+                val c = CadetFactory.create(rng, "c${++n}", year, Company.entries[i % Company.entries.size])
+                // Upperclassmen chose long ago; about half the Yearlings have too.
+                val settled = year.ordinal >= ClassYear.SECOND_CLASS.ordinal || (year == ClassYear.YEARLING && i % 2 == 0)
+                if (settled) c.copy(specialty = c.declared ?: SpecialtyRules.preference(c, rng), declared = null) else c
             }
         }
         // Seat the strongest firsties in the starting billets so the corps has leaders on day one.

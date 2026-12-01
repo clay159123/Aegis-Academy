@@ -91,6 +91,12 @@ enum class FieldCover(override val title: String, override val cost: Int, overri
     HELMET("Combat Helmet", 3, 12)
 }
 
+/** How a cadet's specialty shows on the parade uniform. Undeclared cadets wear plain brass. */
+enum class SpecialtyMark(override val title: String, override val cost: Int, override val smart: Int) : UniformOption {
+    BRASS_AND_CORD("Branch Collar Brass & Shoulder Cord", 0, 0),
+    COLORED_COLLAR("Collar in Branch Color", 0, 0)
+}
+
 /** Plume worn atop the parade headgear. */
 enum class Plume(override val title: String, val argb: Long?, override val cost: Int, override val smart: Int) : UniformOption {
     NONE("None", null, 0, 0),
@@ -129,6 +135,7 @@ data class UniformConfig(
     val belts: Belts = Belts.WAIST_BELT,
     val fieldPattern: FieldPattern = FieldPattern.WOODLAND,
     val fieldCover: FieldCover = FieldCover.PATROL_CAP,
+    val specialtyMark: SpecialtyMark = SpecialtyMark.BRASS_AND_CORD,
     val ranks: Map<CadetRank, RankRegalia> = DEFAULT_RANKS
 ) {
     fun regalia(r: CadetRank): RankRegalia = ranks[r] ?: RankRegalia()

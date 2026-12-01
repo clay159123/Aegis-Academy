@@ -64,7 +64,11 @@ fun CorpsScreen(
     contentPadding: PaddingValues,
     onMentor: (String, Attribute) -> Unit,
     onAppoint: (Billet, String) -> Unit,
-    onVacate: (Billet) -> Unit
+    onVacate: (Billet) -> Unit,
+    onApprove: (String) -> Unit = {},
+    onDeny: (String) -> Unit = {},
+    onAssign: (String, com.example.domain.model.Specialty) -> Unit = { _, _ -> },
+    onSeparate: (String) -> Unit = {}
 ) {
     var filter by rememberSaveable { mutableStateOf<ClassYear?>(null) }
     var sort by rememberSaveable { mutableStateOf(SortBy.OVERALL) }
@@ -93,6 +97,9 @@ fun CorpsScreen(
                 Text("CORPS OF CADETS", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
                 Pill("Mentoring ${game.academy.mentorshipsLeft} left", extra.brass)
             }
+        }
+        if (com.example.domain.SpecialtyRules.pending(game).isNotEmpty() || com.example.domain.SpecialtyRules.overdue(game).isNotEmpty()) item {
+            SpecialtyDesk(game, onApprove, onDeny, onAssign, onSeparate)
         }
         item {
             StoneCard(title = "Corps Leadership") {
@@ -149,6 +156,8 @@ private fun CadetRow(game: GameState, c: Cadet, billet: Billet?, onClick: () -> 
                 Text(c.fullName, style = MaterialTheme.typography.titleSmall)
                 Text("${UniformRules.rankOf(game, c).title} · ${c.classYear.title} · ${c.company.title} Co.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 2.dp)) {
+                    c.specialty?.let { Pill(it.short, specialtyInk(it)) }
+                    if (c.declared != null || c.specialtyOverdue) Pill(if (c.specialtyOverdue) "No specialty" else "Declared", extra.warning)
                     billet?.let { Pill(if (it == Billet.FIRST_CAPTAIN) "First Captain" else "Co. Commander", extra.brass) }
                     if (c.onProbation) Pill("Probation", extra.negative)
                     if (c.demerits >= 8) Pill("${c.demerits} demerits", extra.warning)
@@ -206,7 +215,17 @@ private fun DossierDialog(game: GameState, c: Cadet, billet: Billet?, onMentor: 
                 StatBar("Fatigue", c.fatigue, color = if (c.fatigue > 60) extra.negative else extra.warning)
                 Spacer(Modifier.height(8.dp))
                 Text("Overall ${c.overall.roundToInt()} · Potential: ${c.potentialLabel}", style = MaterialTheme.typography.bodyMedium)
-                Text("Best fit: ${c.bestBranch.title}", style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    when {
+                        c.specialty != null -> "Specialty: ${c.specialty.title}"
+                        c.declared != null -> "Declared ${c.declared.title}, awaiting your approval"
+                        c.specialtyOverdue -> "Undeclared past the deadline (on your desk)"
+                        else -> "Undeclared · leans ${c.bestSpecialty.title}"
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (c.specialtyOverdue) extra.warning else MaterialTheme.colorScheme.onSurface
+                )
+                if (c.specialty != null && c.specialty != c.bestSpecialty) Text("Best fit on current form: ${c.bestSpecialty.title}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("Demerits this term: ${c.demerits} of ${AcademySimulationEngine.DEMERIT_LIMIT}", style = MaterialTheme.typography.bodyMedium,
                     color = if (c.demerits >= 10) extra.negative else MaterialTheme.colorScheme.onSurface)
                 val exam = AcademySimulationEngine.examScore(c)
@@ -281,6 +300,8 @@ private fun BilletPicker(game: GameState, billet: Billet, onPick: (String) -> Un
                                 val other = billetOf[c.id]?.takeIf { it != billet }
                                 Text("${c.classYear.title} · ${c.company.title}" + (other?.let { " · now ${it.title}" } ?: ""),
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                if (c.classYear == ClassYear.SECOND_CLASS) Text("Junior: less authority, and the Firsties under him resent it",
+                                    style = MaterialTheme.typography.labelSmall, color = LocalAcademyColors.current.warning)
                             }
                             Text("LDR ${c.leadership.roundToInt()}", style = MonoStyle)
                         }
@@ -292,4 +313,92 @@ private fun BilletPicker(game: GameState, billet: Billet, onPick: (String) -> Un
         confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
         dismissButton = if (current != null) ({ TextButton(onClick = onVacate) { Text("Vacate billet") } }) else null
     )
+}
+
+/** Text color for a specialty pill: its branch color, lightened when too dark to read. */
+@Composable
+fun specialtyInk(sp: com.example.domain.model.Specialty): androidx.compose.ui.graphics.Color {
+    val c = androidx.compose.ui.graphics.Color(sp.color)
+    return if (sp == com.example.domain.model.Specialty.RECON) androidx.compose.ui.graphics.Color(sp.cordAccent) else c
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SpecialtyDesk(
+    game: GameState,
+    onApprove: (String) -> Unit,
+    onDeny: (String) -> Unit,
+    onAssign: (String, com.example.domain.model.Specialty) -> Unit,
+    onSeparate: (String) -> Unit
+) {
+    val extra = LocalAcademyColors.current
+    val pending = com.example.domain.SpecialtyRules.pending(game)
+    val overdue = com.example.domain.SpecialtyRules.overdue(game)
+    var choosing by remember { mutableStateOf<Cadet?>(null) }
+    var separating by remember { mutableStateOf<Cadet?>(null) }
+    StoneCard(title = "Specialties", trailing = { Pill("${pending.size + overdue.size} waiting", extra.warning) }) {
+        if (pending.isNotEmpty()) SectionLabel("Declarations to approve")
+        pending.forEach { c ->
+            val sp = c.declared!!
+            val fit = c.bestSpecialty == sp
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                CadetPortrait(c, CadetLook.of(game, c), 44.dp, framed = false)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(c.fullName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                    Text("${c.classYear.title} · requests ${sp.title}", style = MaterialTheme.typography.bodySmall)
+                    Text(if (fit) "A good fit for his strengths" else "Best fit is ${c.bestSpecialty.title}",
+                        style = MaterialTheme.typography.labelSmall, color = if (fit) extra.positive else extra.warning)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.material3.FilledTonalButton(onClick = { onApprove(c.id) }) { Text("Approve") }
+                OutlinedButton(onClick = { onDeny(c.id) }) { Text("Deny") }
+            }
+        }
+        if (overdue.isNotEmpty()) SectionLabel("Past the deadline")
+        overdue.forEach { c ->
+            val rec = c.bestSpecialty
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                CadetPortrait(c, CadetLook.of(game, c), 44.dp, framed = false)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(c.fullName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                    Text("${c.classYear.title} · no specialty after Yearling year", style = MaterialTheme.typography.bodySmall, color = extra.warning)
+                    Text("Recommended: ${rec.title}", style = MaterialTheme.typography.labelSmall, color = extra.brass)
+                }
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.material3.FilledTonalButton(onClick = { onAssign(c.id, rec) }) { Text("Assign ${rec.short}") }
+                OutlinedButton(onClick = { choosing = c }) { Text("Choose…") }
+                TextButton(onClick = { separating = c }) { Text("Separate", color = extra.negative) }
+            }
+        }
+    }
+    choosing?.let { c ->
+        AlertDialog(
+            onDismissRequest = { choosing = null },
+            title = { Text("Assign ${c.formalName}") },
+            text = {
+                Column {
+                    com.example.domain.model.Specialty.entries.sortedByDescending { it.fit(c) }.forEach { sp ->
+                        TextButton(onClick = { onAssign(c.id, sp); choosing = null }, modifier = Modifier.fillMaxWidth()) {
+                            Text(sp.title, modifier = Modifier.weight(1f))
+                            Text("fit ${sp.fit(c).roundToInt()}", style = MonoStyle)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { choosing = null }) { Text("Cancel") } }
+        )
+    }
+    separating?.let { c ->
+        AlertDialog(
+            onDismissRequest = { separating = null },
+            title = { Text("Separate ${c.formalName}?") },
+            text = { Text("He leaves the academy. Prestige −${com.example.domain.SpecialtyRules.SEPARATE_PRESTIGE}.") },
+            confirmButton = { TextButton(onClick = { onSeparate(c.id); separating = null }) { Text("Separate") } },
+            dismissButton = { TextButton(onClick = { separating = null }) { Text("Keep him") } }
+        )
+    }
 }

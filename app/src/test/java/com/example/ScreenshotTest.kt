@@ -157,6 +157,17 @@ class ScreenshotTest {
             }
         }
     }
+    @Test fun specialties() {
+        val s = StarterAcademy.create(42)
+        val SP = com.example.domain.model.Specialty.entries
+        shoot("specialties") {
+            androidx.compose.foundation.layout.FlowRow {
+                SP.forEachIndexed { i, sp -> com.example.ui.components.CadetFigure(s.cadets[40 + i], com.example.ui.components.CadetLook(s.uniform, com.example.domain.model.CadetRank.SERGEANT, specialty = sp), androidx.compose.ui.unit.Dp(150f)) }
+                SP.forEachIndexed { i, sp -> com.example.ui.components.CadetFigure(s.cadets[40 + i], com.example.ui.components.CadetLook(s.uniform.copy(specialtyMark = com.example.domain.model.SpecialtyMark.COLORED_COLLAR), com.example.domain.model.CadetRank.SERGEANT, specialty = sp), androidx.compose.ui.unit.Dp(150f)) }
+                SP.forEachIndexed { i, sp -> com.example.ui.components.CadetFigure(s.cadets[40 + i], com.example.ui.components.CadetLook(s.uniform, com.example.domain.model.CadetRank.SERGEANT, com.example.domain.model.UniformMode.FIELD, specialty = sp), androidx.compose.ui.unit.Dp(150f)) }
+            }
+        }
+    }
     @Test fun briefing() {
         var s = StarterAcademy.create(42)
         var r = AcademySimulationEngine.resolveWeek(s)

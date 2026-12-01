@@ -35,6 +35,10 @@ object AcademyActions {
 
     fun build(state: GameState, b: com.example.domain.model.Building): Outcome = CampusRules.start(state, b)
     fun rush(state: GameState, b: com.example.domain.model.Building): Outcome = CampusRules.rush(state, b)
+    fun approveSpecialty(state: GameState, id: String) = SpecialtyRules.approve(state, id)
+    fun denySpecialty(state: GameState, id: String) = SpecialtyRules.deny(state, id)
+    fun assignSpecialty(state: GameState, id: String, sp: com.example.domain.model.Specialty) = SpecialtyRules.assign(state, id, sp)
+    fun separate(state: GameState, id: String) = SpecialtyRules.separate(state, id)
 
     // ---- Testing grants (testing mode only) ----
     const val GRANT_TREASURY = 10_000

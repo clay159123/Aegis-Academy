@@ -121,6 +121,13 @@ fun CommandScreen(
                     }
                 }
             }
+            val specialtyWaiting = com.example.domain.SpecialtyRules.pending(game).size + com.example.domain.SpecialtyRules.overdue(game).size
+            if (specialtyWaiting > 0) item {
+                StoneCard(title = "Specialties") {
+                    Text("$specialtyWaiting ${if (specialtyWaiting == 1) "cadet awaits" else "cadets await"} your decision on a specialty.", style = MaterialTheme.typography.bodyMedium)
+                    TextButton(onClick = onOpenCorps) { Text("Open the Corps tab") }
+                }
+            }
             if (a.reviews.isNotEmpty()) item {
                 StoneCard(title = "Conduct Reviews") {
                     Text("${a.reviews.size} award ${if (a.reviews.size == 1) "holder's conduct is" else "holders' conduct is"} under review. Decide whether to revoke.",
@@ -172,7 +179,7 @@ fun CommandScreen(
                                 Text("#${al.classRank}", style = MonoStyle, modifier = Modifier.width(36.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(al.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                                    Text(al.branch.title + if (al.honors.isNotBlank()) " · ${al.honors}" else "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(al.specialty.title + if (al.honors.isNotBlank()) " · ${al.honors}" else "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 Text("${al.overall}", style = MonoStyle)
                             }

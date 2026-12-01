@@ -64,7 +64,10 @@ data class CadetEntity(
     val lastMentoredTurn: Int,
     /** "AWARD=n;..." */
     val awardsCsv: String,
-    val cleanTerms: Int
+    val cleanTerms: Int,
+    val specialtyName: String?,
+    val declaredName: String?,
+    val specialtyOverdue: Boolean
 )
 
 @Entity(tableName = "alumni")
@@ -153,7 +156,7 @@ interface AcademyDao {
 
 @Database(
     entities = [AcademyEntity::class, CadetEntity::class, AlumnusEntity::class, ReportEntity::class],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 abstract class AcademyDatabase : RoomDatabase() {

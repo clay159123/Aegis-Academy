@@ -8,7 +8,7 @@ import com.example.domain.model.AwardReview
 import com.example.domain.model.Billet
 import com.example.domain.model.Building
 import com.example.domain.model.Project
-import com.example.domain.model.Branch
+import com.example.domain.model.Specialty
 import com.example.domain.model.Cadet
 import com.example.domain.model.ClassYear
 import com.example.domain.model.Company
@@ -133,7 +133,7 @@ class AcademyRepository(private val dao: AcademyDao) {
         fun Cadet.toEntity() = CadetEntity(
             id, firstName, lastName, skinTone.name, faceSeed, hometown, classYear.name, company.name,
             leadership, tactics, academics, fitness, discipline, morale, fatigue, potential, demerits, onProbation, lastMentoredTurn,
-            encodeAwards(awards), cleanTerms
+            encodeAwards(awards), cleanTerms, specialty?.name, declared?.name, specialtyOverdue
         )
 
         fun CadetEntity.toModel() = Cadet(
@@ -144,11 +144,14 @@ class AcademyRepository(private val dao: AcademyDao) {
             leadership = leadership, tactics = tactics, academics = academics, fitness = fitness, discipline = discipline,
             morale = morale, fatigue = fatigue, potential = potential, demerits = demerits,
             onProbation = onProbation, lastMentoredTurn = lastMentoredTurn,
-            awards = decodeAwards(awardsCsv), cleanTerms = cleanTerms
+            awards = decodeAwards(awardsCsv), cleanTerms = cleanTerms,
+            specialty = Specialty.entries.firstOrNull { it.name == specialtyName },
+            declared = Specialty.entries.firstOrNull { it.name == declaredName },
+            specialtyOverdue = specialtyOverdue
         )
 
-        fun Alumnus.toEntity() = AlumnusEntity(id, name, gradYear, overall, branch.name, classRank, honors)
-        fun AlumnusEntity.toModel() = Alumnus(id, name, gradYear, overall, enumOr(branchName, Branch.FIELD_COMMAND), classRank, honors)
+        fun Alumnus.toEntity() = AlumnusEntity(id, name, gradYear, overall, specialty.name, classRank, honors)
+        fun AlumnusEntity.toModel() = Alumnus(id, name, gradYear, overall, enumOr(branchName, Specialty.INFANTRY), classRank, honors)
 
         fun WeeklyReport.toEntity() = ReportEntity(
             turn = turn, title = title,

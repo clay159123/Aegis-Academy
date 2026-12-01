@@ -36,11 +36,12 @@ data class CadetLook(
     val uniform: UniformConfig,
     val rank: CadetRank,
     val mode: UniformMode = UniformMode.PARADE,
-    val headgear: Boolean = true
+    val headgear: Boolean = true,
+    val specialty: com.example.domain.model.Specialty? = null
 ) {
     companion object {
         fun of(state: GameState, c: Cadet, mode: UniformMode = UniformMode.PARADE) =
-            CadetLook(state.uniform, UniformRules.rankOf(state, c), mode)
+            CadetLook(state.uniform, UniformRules.rankOf(state, c), mode, specialty = c.specialty)
     }
 }
 
@@ -153,7 +154,16 @@ fun DrawScope.drawCadetFigure(box: Rect, cadet: Cadet, look: CadetLook) {
     // Neck: visible between the chin and the collar, as in Aegis Ops
     drawRect(skinShadow, Offset(x(0.445f), y(0.16f)), Size(W * 0.11f, H * 0.04f))
 
-    if (field) { drawFieldDetails(box, look); drawFieldBadges(box, cadet) } else drawParadeDetails(box, cadet, look, trim)
+    if (field) {
+        drawFieldDetails(box, look); drawFieldBadges(box, cadet)
+        // Specialty tab on the upper right sleeve (viewer's left)
+        look.specialty?.let { sp ->
+            val tl = Offset(x(0.17f), y(0.245f))
+            drawRect(Color(sp.color), tl, Size(W * 0.07f, H * 0.018f))
+            drawRect(Color.Black.copy(alpha = 0.3f), tl, Size(W * 0.07f, H * 0.018f), style = Stroke(W * 0.003f))
+            drawEmblem(Offset(tl.x + W * 0.035f, tl.y + H * 0.009f), W * 0.01f, sp.emblem, if (sp == com.example.domain.model.Specialty.RECON) Brass else Color(0xFFF4F2EE))
+        }
+    } else drawParadeDetails(box, cadet, look, trim)
 
     // ---- Head and headgear ----
     // Head proportions follow Aegis Ops: shoulders about 2.5 head-widths across
@@ -180,8 +190,18 @@ private fun DrawScope.drawParadeDetails(box: Rect, cadet: Cadet, look: CadetLook
     val collar = Path().apply {
         moveTo(x(0.40f), y(0.212f)); lineTo(x(0.43f), y(0.186f)); lineTo(x(0.57f), y(0.186f)); lineTo(x(0.60f), y(0.212f)); close()
     }
-    drawPath(collar, trim)
-    for (s in listOf(-1f, 1f)) drawCircle(Brass, radius = W * 0.011f, center = Offset(x(0.5f + s * 0.05f), y(0.199f)))
+    val sp = look.specialty
+    val branch = sp?.let { Color(it.color) }
+    drawPath(collar, if (branch != null && u.specialtyMark == com.example.domain.model.SpecialtyMark.COLORED_COLLAR) branch else trim)
+    for (s in listOf(-1f, 1f)) {
+        val pin = Offset(x(0.5f + s * 0.05f), y(0.199f))
+        if (sp != null && u.specialtyMark == com.example.domain.model.SpecialtyMark.BRASS_AND_CORD) {
+            // Branch collar brass: the specialty's emblem on a disc of its color
+            drawCircle(branch!!, radius = W * 0.016f, center = pin)
+            drawEmblem(pin, W * 0.012f, sp.emblem, Brass)
+        } else if (sp != null) drawEmblem(pin, W * 0.012f, sp.emblem, Brass)
+        else drawCircle(Brass, radius = W * 0.011f, center = pin)
+    }
 
     // A single column of brass buttons down the center
     for (i in 0 until 7) drawButton(Offset(x(0.5f), y(0.226f + i * 0.031f)), W * 0.017f, button, u.buttons == com.example.domain.model.ButtonStyle.AEGIS_CREST)
@@ -231,6 +251,19 @@ private fun DrawScope.drawParadeDetails(box: Rect, cadet: Cadet, look: CadetLook
     }
 
     drawParadeAwards(box, cadet)
+    // Shoulder cord on the cadet's right shoulder (viewer's left), braided in the branch colors
+    if (sp != null && u.specialtyMark == com.example.domain.model.SpecialtyMark.BRASS_AND_CORD) {
+        val a1 = Color(sp.color); val a2 = Color(sp.cordAccent)
+        for (loop in 0..1) {
+            val p = Path().apply {
+                moveTo(x(0.255f), y(0.212f))
+                cubicTo(x(0.25f - loop * 0.012f), y(0.255f + loop * 0.02f), x(0.31f), y(0.29f + loop * 0.02f), x(0.335f), y(0.245f + loop * 0.012f))
+            }
+            drawPath(p, a1, style = Stroke(W * 0.014f, cap = StrokeCap.Round))
+            drawPath(p, a2, style = Stroke(W * 0.014f, cap = StrokeCap.Round, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(W * 0.012f, W * 0.012f))))
+        }
+        drawCircle(Brass, radius = W * 0.009f, center = Offset(x(0.335f), y(0.25f)))
+    }
 
     // Officer's sash: around the waist, knotted at the left hip with tassels
     regalia.sash.argb?.let { argb ->
@@ -553,5 +586,34 @@ private fun DrawScope.drawFieldBadges(box: Rect, cadet: Cadet) {
     badges.forEachIndexed { i, a ->
         val cx = box.left + W * (0.62f + (i - (badges.size - 1) / 2f) * 0.042f)
         drawBadge(Offset(cx, box.top + H * 0.241f), W * 0.014f, a, cadet.awards[a] ?: 1, subdued = true)
+    }
+}
+
+/** A specialty's emblem, drawn small enough for collar brass. */
+fun DrawScope.drawEmblem(c: Offset, r: Float, e: com.example.domain.model.Emblem, color: Color) {
+    val st = Stroke(r * 0.28f, cap = StrokeCap.Round)
+    when (e) {
+        com.example.domain.model.Emblem.STAR -> drawStar(c, r, color)
+        com.example.domain.model.Emblem.CROSSED_RIFLES -> {
+            drawLine(color, Offset(c.x - r, c.y + r * 0.8f), Offset(c.x + r, c.y - r * 0.8f), strokeWidth = r * 0.3f)
+            drawLine(color, Offset(c.x + r, c.y + r * 0.8f), Offset(c.x - r, c.y - r * 0.8f), strokeWidth = r * 0.3f)
+        }
+        com.example.domain.model.Emblem.CASTLE -> {
+            drawRect(color, Offset(c.x - r * 0.9f, c.y - r * 0.2f), Size(r * 1.8f, r * 0.9f))
+            for (i in 0..2) drawRect(color, Offset(c.x - r * 0.9f + i * r * 0.65f, c.y - r * 0.75f), Size(r * 0.5f, r * 0.6f))
+        }
+        com.example.domain.model.Emblem.CADUCEUS -> {
+            drawLine(color, Offset(c.x, c.y - r), Offset(c.x, c.y + r), strokeWidth = r * 0.25f)
+            drawArc(color, 180f, 180f, false, Offset(c.x - r * 0.9f, c.y - r * 0.9f), Size(r * 1.8f, r * 0.8f), style = st)
+            drawArc(color, 0f, 180f, false, Offset(c.x - r * 0.5f, c.y - r * 0.2f), Size(r, r * 0.6f), style = st)
+        }
+        com.example.domain.model.Emblem.LIGHTNING -> {
+            val p = Path().apply { moveTo(c.x + r * 0.3f, c.y - r); lineTo(c.x - r * 0.4f, c.y + r * 0.1f); lineTo(c.x + r * 0.1f, c.y + r * 0.1f); lineTo(c.x - r * 0.3f, c.y + r); lineTo(c.x + r * 0.5f, c.y - r * 0.15f); lineTo(c.x, c.y - r * 0.15f); close() }
+            drawPath(p, color)
+        }
+        com.example.domain.model.Emblem.ARROWHEAD -> {
+            val p = Path().apply { moveTo(c.x, c.y - r); lineTo(c.x + r * 0.75f, c.y + r * 0.8f); lineTo(c.x, c.y + r * 0.4f); lineTo(c.x - r * 0.75f, c.y + r * 0.8f); close() }
+            drawPath(p, color)
+        }
     }
 }

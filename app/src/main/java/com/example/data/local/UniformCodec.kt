@@ -10,6 +10,7 @@ import com.example.domain.model.InsigniaColor
 import com.example.domain.model.Plume
 import com.example.domain.model.RankRegalia
 import com.example.domain.model.Sash
+import com.example.domain.model.SpecialtyMark
 import com.example.domain.model.Belts
 import com.example.domain.model.TrimColor
 import com.example.domain.model.Trousers
@@ -22,7 +23,7 @@ object UniformCodec {
     fun encode(u: UniformConfig): String = buildList {
         add("coat=${u.coat.name}"); add("trim=${u.trim.name}"); add("buttons=${u.buttons.name}")
         add("trousers=${u.trousers.name}"); add("headgear=${u.headgear.name}"); add("belts=${u.belts.name}")
-        add("field=${u.fieldPattern.name}"); add("cover=${u.fieldCover.name}")
+        add("field=${u.fieldPattern.name}"); add("cover=${u.fieldCover.name}"); add("mark=${u.specialtyMark.name}")
         CadetRank.entries.forEach { r ->
             val g = u.regalia(r)
             add("rank.${r.name}=${g.plume.name},${g.sash.name},${g.sabre},${g.insignia.name}")
@@ -34,7 +35,7 @@ object UniformCodec {
         val d = UniformConfig()
         return UniformConfig(
             coat = e(m["coat"], d.coat), trim = e(m["trim"], d.trim), buttons = e(m["buttons"], d.buttons), trousers = e(m["trousers"], d.trousers), headgear = e(m["headgear"], d.headgear),
-            belts = e(m["belts"], d.belts), fieldPattern = e(m["field"], d.fieldPattern), fieldCover = e(m["cover"], d.fieldCover),
+            belts = e(m["belts"], d.belts), specialtyMark = e(m["mark"], d.specialtyMark), fieldPattern = e(m["field"], d.fieldPattern), fieldCover = e(m["cover"], d.fieldCover),
             ranks = CadetRank.entries.associateWith { r ->
                 val def = d.regalia(r)
                 val p = m["rank.${r.name}"]?.split(",") ?: return@associateWith def
