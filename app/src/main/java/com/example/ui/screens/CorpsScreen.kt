@@ -220,7 +220,7 @@ fun CorpsScreen(
     }
 
     photo?.let { co ->
-        androidx.compose.ui.window.Dialog(onDismissRequest = { photo = null }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        androidx.compose.ui.window.Dialog(onDismissRequest = { photo = null }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) { com.example.ui.components.KeepBarsHidden()
             androidx.compose.material3.Surface(Modifier.fillMaxWidth().safeDrawingPadding().padding(8.dp), shape = MaterialTheme.shapes.medium) {
                 Column(Modifier.padding(8.dp)) {
                     com.example.ui.components.CompanyPhoto(game, co, Modifier.fillMaxWidth())
@@ -277,7 +277,7 @@ private fun DossierDialog(game: GameState, c: Cadet, billet: Billet?, onMentor: 
         onDismissRequest = onDismiss,
         confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
         title = null,
-        text = {
+        text = { com.example.ui.components.KeepBarsHidden(); 
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -374,7 +374,7 @@ private fun BilletPicker(game: GameState, billet: Billet, onPick: (String) -> Un
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(billet.title) },
-        text = {
+        text = { com.example.ui.components.KeepBarsHidden(); 
             Column {
                 Text(roleBlurb(billet.role), style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.height(8.dp))
@@ -470,7 +470,7 @@ private fun SpecialtyDesk(
         AlertDialog(
             onDismissRequest = { talking = null },
             title = { Text("Talk with ${c.formalName}") },
-            text = {
+            text = { com.example.ui.components.KeepBarsHidden(); 
                 Column {
                     Text("He requests ${asked?.title}. Steer him toward another specialty? This uses one of this week's mentoring sessions (${game.academy.mentorshipsLeft} left).",
                         style = MaterialTheme.typography.bodySmall)
@@ -495,7 +495,7 @@ private fun SpecialtyDesk(
         AlertDialog(
             onDismissRequest = { choosing = null },
             title = { Text("Assign ${c.formalName}") },
-            text = {
+            text = { com.example.ui.components.KeepBarsHidden(); 
                 Column {
                     com.example.domain.model.Specialty.entries.sortedByDescending { it.fit(c) }.forEach { sp ->
                         TextButton(onClick = { onAssign(c.id, sp); choosing = null }, modifier = Modifier.fillMaxWidth()) {
@@ -512,7 +512,7 @@ private fun SpecialtyDesk(
         AlertDialog(
             onDismissRequest = { separating = null },
             title = { Text("Separate ${c.formalName}?") },
-            text = { Text("He leaves the academy. Prestige −${com.example.domain.SpecialtyRules.SEPARATE_PRESTIGE}.") },
+            text = { com.example.ui.components.KeepBarsHidden();  Text("He leaves the academy. Prestige −${com.example.domain.SpecialtyRules.SEPARATE_PRESTIGE}.") },
             confirmButton = { TextButton(onClick = { onSeparate(c.id); separating = null }) { Text("Separate") } },
             dismissButton = { TextButton(onClick = { separating = null }) { Text("Keep him") } }
         )

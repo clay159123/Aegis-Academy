@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -12,7 +15,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -34,8 +36,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.example.domain.ChainOfCommand
 import com.example.domain.model.Billet
 import com.example.domain.model.BilletRole
@@ -82,10 +82,12 @@ fun AppointmentsBoard(game: GameState, onConfirm: (Map<Billet, String>) -> Unit)
     val serving = game.academy.billets.filterKeys { it !in billets }.entries.associate { it.value to it.key }
     val holderOf = serving + slate.entries.associate { it.value to it.key }
 
-    Dialog(onDismissRequest = {}, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = false, dismissOnClickOutside = false, decorFitsSystemWindows = false)) {
+    // Drawn in the main window (not a dialog), so the phone's own insets keep the buttons clear of the navigation bar
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+        androidx.activity.compose.BackHandler {}
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             // Keep clear of the status bar and the phone's navigation buttons
-            Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+            Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                 Column(Modifier.padding(16.dp)) {
                     Text(if (squads) "SQUAD LEADER BOARD" else "APPOINTMENTS BOARD", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
                     Text(if (squads) "Mid-year. A term in, you know your cadets: choose a leader for each squad before the Spring term. Tap a squad to see who is eligible and how each would do."
@@ -146,7 +148,7 @@ fun AppointmentsBoard(game: GameState, onConfirm: (Map<Billet, String>) -> Unit)
         if (confirmVacant) androidx.compose.material3.AlertDialog(
             onDismissRequest = { confirmVacant = false },
             title = { Text("Leave billets open?") },
-            text = { Text("${billets.size - slate.size} positions are still open. Units without leaders lose morale until they're filled. You can appoint them later from the Corps tab.") },
+            text = { com.example.ui.components.KeepBarsHidden();  Text("${billets.size - slate.size} positions are still open. Units without leaders lose morale until they're filled. You can appoint them later from the Corps tab.") },
             confirmButton = { TextButton(onClick = { confirmVacant = false; onConfirm(slate.toMap()) }) { Text("Confirm anyway") } },
             dismissButton = { TextButton(onClick = { confirmVacant = false }) { Text("Keep choosing") } }
         )
