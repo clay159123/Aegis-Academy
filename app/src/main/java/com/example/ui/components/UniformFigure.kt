@@ -219,9 +219,30 @@ private fun DrawScope.drawParadeDetails(box: Rect, cadet: Cadet, look: CadetLook
     val beltColor = if (u.belts == Belts.BLACK_LEATHER) ShoeBlack else White
     if (u.belts == Belts.CROSS_BELTS) {
         val strap = W * 0.04f
-        val a = Offset(x(0.27f), y(0.215f)); val b = Offset(x(0.66f), y(0.425f))
-        drawLine(White, a, b, strokeWidth = strap)
-        drawLine(White, Offset(x(0.73f), y(0.215f)), Offset(x(0.34f), y(0.425f)), strokeWidth = strap)
+        // Each strap runs from the opposite hip up and over the crest of the shoulder to the back.
+        val a = Offset(x(0.30f), y(0.196f)); val b = Offset(x(0.66f), y(0.425f))
+        for (side in listOf(-1f, 1f)) {
+            fun sx(f: Float) = x(0.5f + side * (f - 0.5f))
+            val edge = Color(0xFFB9B5AC)
+            val top = Offset(sx(0.30f), y(0.196f))
+            val end = Offset(sx(0.66f), y(0.425f))
+            drawLine(edge, top, end, strokeWidth = strap + W * 0.008f)
+            // Over the shoulder: the strap rides up onto the crest and bends away toward the back
+            // Hugging the shoulder line, raised only by the strap's own thickness
+            val over = Path().apply {
+                moveTo(sx(0.266f), y(0.212f))
+                lineTo(sx(0.268f), y(0.2025f))
+                quadraticTo(sx(0.30f), y(0.1955f), sx(0.336f), y(0.1905f))
+                lineTo(sx(0.34f), y(0.199f))
+                lineTo(sx(0.31f), y(0.214f))
+                close()
+            }
+            drawPath(over, edge, style = Stroke(W * 0.007f))
+            drawPath(over, White)
+            drawLine(White, top, end, strokeWidth = strap)
+            // The fold where it turns over the crest toward the back
+            drawLine(WhiteShade, Offset(sx(0.272f), y(0.2055f)), Offset(sx(0.334f), y(0.1955f)), strokeWidth = W * 0.007f, cap = StrokeCap.Round)
+        }
         // Breastplate exactly where the belts cross
         val t = (x(0.5f) - a.x) / (b.x - a.x)
         val cross = Offset(x(0.5f), a.y + (b.y - a.y) * t)
