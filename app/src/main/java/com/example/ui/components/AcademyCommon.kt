@@ -1,5 +1,8 @@
 package com.example.ui.components
 
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
@@ -46,6 +49,9 @@ fun StoneCard(
     modifier: Modifier = Modifier,
     title: String? = null,
     trailing: (@Composable () -> Unit)? = null,
+    /** When set, the card collapses to its title; tapping the title toggles it. */
+    collapsed: Boolean? = null,
+    onToggle: () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit
 ) {
     val extra = LocalAcademyColors.current
@@ -57,13 +63,20 @@ fun StoneCard(
     ) {
         Column(Modifier.padding(14.dp)) {
             if (title != null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.then(if (collapsed != null) Modifier.clickable(onClick = onToggle).heightIn(min = 40.dp) else Modifier),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(title.uppercase(), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
                     trailing?.invoke()
+                    if (collapsed != null) androidx.compose.material3.Icon(
+                        if (collapsed) androidx.compose.material.icons.Icons.Filled.ExpandMore else androidx.compose.material.icons.Icons.Filled.ExpandLess,
+                        contentDescription = if (collapsed) "Expand" else "Collapse", tint = extra.brass, modifier = Modifier.padding(start = 6.dp)
+                    )
                 }
-                Box(Modifier.padding(top = 6.dp, bottom = 10.dp).fillMaxWidth().height(1.dp).background(extra.brass.copy(alpha = 0.6f)))
+                if (collapsed != true) Box(Modifier.padding(top = 6.dp, bottom = 10.dp).fillMaxWidth().height(1.dp).background(extra.brass.copy(alpha = 0.6f)))
             }
-            content()
+            if (collapsed != true) content()
         }
     }
 }

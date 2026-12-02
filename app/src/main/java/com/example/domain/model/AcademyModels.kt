@@ -262,7 +262,7 @@ data class AcademyState(
     /** 0..1000. Drives applicant quality and the Aegis Command appropriation. */
     val prestige: Int = 250,
     /** 0..100. The corps' collective honor and good order. */
-    val honor: Double = 70.0,
+    val honor: Double = 60.0,
     val commissionedTotal: Int = 0,
     val pendingDilemmaId: String? = null,
     /** The week's mentoring sessions left. */

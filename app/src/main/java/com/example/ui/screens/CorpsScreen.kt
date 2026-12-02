@@ -87,6 +87,8 @@ fun CorpsScreen(
     onGrantDenied: (String) -> Unit = {}
 ) {
     var filter by rememberSaveable { mutableStateOf<ClassYear?>(null) }
+    var chainCollapsed by rememberSaveable { mutableStateOf(true) }
+    var companiesCollapsed by rememberSaveable { mutableStateOf(true) }
     var companyFilter by rememberSaveable { mutableStateOf<com.example.domain.model.Company?>(null) }
     var specialtyFilter by rememberSaveable { mutableStateOf<com.example.domain.model.Specialty?>(null) }
     var quick by rememberSaveable { mutableStateOf<Quick?>(null) }
@@ -134,7 +136,8 @@ fun CorpsScreen(
             SpecialtyDesk(game, onApprove, onDeny, onAssign, onSeparate, onCounsel)
         }
         item {
-            StoneCard(title = "Chain of Command", trailing = { Pill("${game.academy.billets.size} of ${Billet.entries.size}", extra.brass) }) {
+            StoneCard(title = "Chain of Command", trailing = { Pill("${game.academy.billets.size} of ${Billet.entries.size}", extra.brass) },
+                collapsed = chainCollapsed, onToggle = { chainCollapsed = !chainCollapsed }) {
                 val sections = listOf("Corps Staff" to Billet.entries.filter { it.company == null }) +
                     com.example.domain.model.Company.entries.map { co -> "${co.title} Company" to Billet.entries.filter { it.company == co } }
                 sections.forEach { (title, billets) ->
@@ -160,7 +163,8 @@ fun CorpsScreen(
             }
         }
         item {
-            StoneCard(title = "Companies", trailing = { Pill("Year ${game.academy.year} standings", extra.brass) }) {
+            StoneCard(title = "Companies", trailing = { Pill("Year ${game.academy.year} standings", extra.brass) },
+                collapsed = companiesCollapsed, onToggle = { companiesCollapsed = !companiesCollapsed }) {
                 val pts = game.academy.companyPoints
                 Company.entries.sortedByDescending { pts[it] ?: 0 }.forEachIndexed { rank, co ->
                     val wins = game.academy.streamers[co] ?: emptyList()
@@ -353,10 +357,11 @@ private fun DossierDialog(game: GameState, c: Cadet, billet: Billet?, onMentor: 
 
 @Composable
 private fun BilletPicker(game: GameState, billet: Billet, onPick: (String) -> Unit, onVacate: () -> Unit, onDismiss: () -> Unit) {
-    val candidates = AcademyActions.eligibleFor(game, billet)
     val current = game.academy.billets[billet]
     val billetOf = game.academy.billets.entries.associate { it.value to it.key }
-    val best = candidates.firstOrNull()?.id
+    // Cadets holding another billet aren't offered; vacate that billet first to move him
+    val candidates = AcademyActions.eligibleFor(game, billet).filter { billetOf[it.id] == null || billetOf[it.id] == billet }
+    val best = com.example.domain.ChainOfCommand.bestPick(billet, candidates)?.id
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(billet.title) },

@@ -73,6 +73,16 @@ object ChainOfCommand {
     fun candidates(cadets: List<Cadet>, b: Billet): List<Cadet> = cadets.filter { eligible(b, it) }
         .sortedByDescending { fit(b.role, it) }
 
+    /** A usual-class candidate below this fit is passed over for a better one from another class. */
+    const val USUAL_CLASS_MIN_FIT = 35.0
+
+    /**
+     * The board's pick for [b] from the free candidates (best first): a cadet from the billet's usual
+     * class when there is a fit one, otherwise the best eligible cadet.
+     */
+    fun bestPick(b: Billet, free: List<Cadet>): Cadet? =
+        free.firstOrNull { it.classYear == b.role.usual && fit(b.role, it) >= USUAL_CLASS_MIN_FIT } ?: free.firstOrNull()
+
     /** The billets filled at the start of the year: everything but the squad leaders. */
     val yearBillets: List<Billet> get() = Billet.entries.filter { it.role != BilletRole.SQUAD_LEADER }
     /** The billets filled at mid-year. */
@@ -90,7 +100,7 @@ object ChainOfCommand {
         val keep = state.academy.billets.filterKeys { it !in billets }
         val out = mutableMapOf<Billet, String>()
         billets.forEach { b ->
-            candidates(state.cadets, b).firstOrNull { it.id !in out.values && it.id !in keep.values }?.let { out[b] = it.id }
+            bestPick(b, candidates(state.cadets, b).filter { it.id !in out.values && it.id !in keep.values })?.let { out[b] = it.id }
         }
         return out
     }
@@ -109,7 +119,7 @@ object ChainOfCommand {
         val out = billets.toMutableMap()
         val made = mutableListOf<Pair<Billet, Cadet>>()
         Billet.entries.filter { it !in out }.forEach { b ->
-            candidates(cadets, b).firstOrNull { it.id !in out.values }?.let { out[b] = it.id; made += b to it }
+            bestPick(b, candidates(cadets, b).filter { it.id !in out.values })?.let { out[b] = it.id; made += b to it }
         }
         return out to made
     }
