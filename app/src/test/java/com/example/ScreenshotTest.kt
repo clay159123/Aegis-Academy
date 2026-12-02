@@ -130,7 +130,7 @@ class ScreenshotTest {
         val looks = listOf(
             m.everyone { it.copy(headgear = com.example.domain.model.Headgear.KEPI, coat = com.example.domain.model.CoatColor.GRANITE, trim = com.example.domain.model.TrimColor.CRIMSON, trousers = com.example.domain.model.Trousers.GRAY_CRIMSON_STRIPE) },
             m.everyone { it.copy(headgear = com.example.domain.model.Headgear.HERITAGE_SHAKO, coat = com.example.domain.model.CoatColor.HERITAGE_GRAY, buttons = com.example.domain.model.ButtonStyle.FOUNDERS, trousers = com.example.domain.model.Trousers.WHITE) },
-            m.everyone { it.copy(buttons = com.example.domain.model.ButtonStyle.SILVER, belts = com.example.domain.model.Belts.BLACK_LEATHER, headgear = com.example.domain.model.Headgear.SHAKO) },
+            m.everyone { it.copy(buttons = com.example.domain.model.ButtonStyle.AEGIS_CREST, belts = com.example.domain.model.Belts.BLACK_LEATHER, headgear = com.example.domain.model.Headgear.SHAKO) },
         )
         shoot("variants") {
             androidx.compose.foundation.layout.FlowRow {
@@ -166,7 +166,7 @@ class ScreenshotTest {
         shoot("specialties") {
             androidx.compose.foundation.layout.FlowRow {
                 SP.forEachIndexed { i, sp -> com.example.ui.components.CadetFigure(s.cadets[40 + i], com.example.ui.components.CadetLook(s.uniform, com.example.domain.model.CadetRank.SERGEANT, specialty = sp), androidx.compose.ui.unit.Dp(150f)) }
-                SP.forEachIndexed { i, sp -> com.example.ui.components.CadetFigure(s.cadets[40 + i], com.example.ui.components.CadetLook(s.uniform.copy(specialtyMark = com.example.domain.model.SpecialtyMark.COLORED_COLLAR), com.example.domain.model.CadetRank.SERGEANT, specialty = sp), androidx.compose.ui.unit.Dp(150f)) }
+                SP.forEachIndexed { i, sp -> com.example.ui.components.CadetFigure(s.cadets[40 + i], com.example.ui.components.CadetLook(s.uniform.everyone { it.copy(specialtyMark = com.example.domain.model.SpecialtyMark.COLORED_COLLAR) }, com.example.domain.model.CadetRank.SERGEANT, specialty = sp), androidx.compose.ui.unit.Dp(150f)) }
                 SP.forEachIndexed { i, sp -> com.example.ui.components.CadetFigure(s.cadets[40 + i], com.example.ui.components.CadetLook(s.uniform, com.example.domain.model.CadetRank.SERGEANT, com.example.domain.model.UniformMode.FIELD, specialty = sp), androidx.compose.ui.unit.Dp(150f)) }
             }
         }
@@ -202,7 +202,9 @@ class ScreenshotTest {
         shoot("commander") {
             androidx.compose.foundation.layout.Row {
                 com.example.domain.model.CommanderMark.entries.forEach { m ->
-                    com.example.ui.components.CadetFigure(s.cadets[3], com.example.ui.components.CadetLook(s.uniform.copy(commanderMark = m), com.example.domain.model.CadetRank.FIRST_CAPTAIN, corpsStaff = true, commander = true), androidx.compose.ui.unit.Dp(220f))
+                    // Decorated, so the aiguillette can be checked against the ribbon rack
+                    val decorated = s.cadets[3].copy(awards = com.example.domain.model.Award.entries.associateWith { 1 })
+                    com.example.ui.components.CadetFigure(decorated, com.example.ui.components.CadetLook(s.uniform.copy(commanderMark = m), com.example.domain.model.CadetRank.FIRST_CAPTAIN, corpsStaff = true, commander = true), androidx.compose.ui.unit.Dp(220f))
                 }
             }
         }

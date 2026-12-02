@@ -24,6 +24,7 @@ object Calendar {
 
     /** The weeks the term's own milestones fill. */
     fun milestone(week: Int): String? = when (week) {
+        SpecialtyRules.DECLARATION_WEEK -> "Declaration Day"
         AcademyState.MIDTERM_WEEK -> "Midterm Inspection"
         Intramurals.FIELD_DAY_WEEK -> "Field Day"
         AcademyState.WEEKS_PER_SEMESTER -> "Final Examinations"
@@ -80,7 +81,8 @@ object Calendar {
     /** An open week [minAhead]..[maxAhead] weeks out this term, for an invitation's date. */
     fun openWeek(a: AcademyState, rng: Random, minAhead: Int = 2, maxAhead: Int = 4): Int? =
         ((a.week + minAhead)..(a.week + maxAhead).coerceAtMost(AcademyState.WEEKS_PER_SEMESTER))
-            .filter { milestone(it) == null && bookingAt(a, turnOf(a, it)) == null }
+            // Not a week already booked, nor one promised to another invitation still in the inbox
+            .filter { w -> milestone(w) == null && bookingAt(a, turnOf(a, w)) == null && a.inbox.none { it.arg == turnOf(a, w) } }
             .randomOrNull(rng)
 
     // ---- holding events ----

@@ -178,7 +178,11 @@ private fun BoardCard(game: GameState, award: Award, inSession: Boolean, onConfe
     val extra = LocalAcademyColors.current
     val left = AwardRules.remaining(game.academy, award)
     val candidates = AwardRules.candidates(game, award)
-    StoneCard(title = award.title, trailing = { Pill("$left of ${award.annualMax} left", if (left > 0) extra.brass else MaterialTheme.colorScheme.onSurfaceVariant) }) {
+    // Once an award's allotment is filled at the board, its card folds away; tap the title to reopen it
+    val filled = inSession && left == 0
+    var open by androidx.compose.runtime.remember(filled) { androidx.compose.runtime.mutableStateOf(!filled) }
+    StoneCard(title = award.title, trailing = { Pill(if (filled) "Conferred" else "$left of ${award.annualMax} left", if (left > 0) extra.brass else extra.positive) },
+        collapsed = if (inSession) !open else null, onToggle = { open = !open }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             AwardIcon(award, width = 56.dp)
             Spacer(Modifier.width(10.dp))

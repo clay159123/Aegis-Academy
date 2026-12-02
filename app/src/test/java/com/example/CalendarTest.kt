@@ -70,4 +70,29 @@ class CalendarTest {
         fun held(g: GameState) = Calendar.hold(g.copy(academy = g.academy.copy(calendar = listOf(com.example.domain.model.Booking(EventType.GENERAL_VISIT, turn, true)))), turn, kotlin.random.Random(1)).first
         assertTrue(held(sharp).academy.prestige > held(sloppy).academy.prestige)
     }
+
+    @Test fun `an invitation never takes a week promised to another invitation`() {
+        val s0 = rich()
+        repeat(30) { seed ->
+            val pending = (2..4).map { Calendar.turnOf(s0.academy, s0.academy.week + it) }
+            val s = s0.copy(academy = s0.academy.copy(inbox = pending.map { InboxEntry("invite_city", s0.academy.turn, it) }))
+            val w = Calendar.openWeek(s.academy, kotlin.random.Random(seed))
+            assertTrue(w == null || Calendar.turnOf(s.academy, w) !in pending)
+        }
+    }
+
+    @Test fun `specialties are declared on Declaration Day only`() {
+        var s = rich()
+        var declaredOutside = 0
+        var declaredOnDay = 0
+        repeat(12) {
+            val before = s.cadets.count { it.declared != null }
+            val week = s.academy.week
+            s = stepWeek(s.copy(academy = s.academy.copy(pendingDilemmaId = null, inbox = emptyList()))).state
+            val added = s.cadets.count { it.declared != null } - before
+            if (week == com.example.domain.SpecialtyRules.DECLARATION_WEEK) declaredOnDay += added else if (added > 0) declaredOutside += added
+        }
+        assertEquals(0, declaredOutside)
+        assertTrue(declaredOnDay > 0)
+    }
 }

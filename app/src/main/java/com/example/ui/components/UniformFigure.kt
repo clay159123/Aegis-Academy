@@ -128,8 +128,11 @@ fun DrawScope.drawCadetFigure(box: Rect, cadet: Cadet, look: CadetLook) {
         val t = u.trousers
         for (l in listOf(true, false)) {
             drawPath(leg(l), c(t.argb))
-            if (t.stripeArgb == null) drawLine(WhiteShade, Offset(x(if (l) 0.47f else 0.53f), y(0.45f)), Offset(x(if (l) 0.465f else 0.535f), y(0.94f)), strokeWidth = W * 0.012f)
-            else drawLine(c(t.stripeArgb), Offset(x(if (l) 0.325f else 0.675f), y(0.45f)), Offset(x(if (l) 0.338f else 0.662f), y(0.945f)), strokeWidth = W * 0.022f)
+            // The stripe runs from the coat's hem to the shoe, kept within the leg
+            clipPath(leg(l)) {
+                if (t.stripeArgb == null) drawLine(WhiteShade, Offset(x(if (l) 0.472f else 0.528f), y(0.43f)), Offset(x(if (l) 0.465f else 0.535f), y(0.94f)), strokeWidth = W * 0.012f)
+                else drawLine(c(t.stripeArgb), Offset(x(if (l) 0.327f else 0.673f), y(0.43f)), Offset(x(if (l) 0.338f else 0.662f), y(0.945f)), strokeWidth = W * 0.022f)
+            }
         }
         // Shined shoes
         for (l in listOf(true, false)) {
@@ -226,12 +229,11 @@ private fun DrawScope.drawParadeDetails(box: Rect, cadet: Cadet, look: CadetLook
     if (look.commander && u.commanderMark == com.example.domain.model.CommanderMark.COLLAR_STARS)
         for (s in listOf(-1f, 1f)) drawStar(Offset(x(0.5f + s * 0.078f), y(0.2f)), W * 0.021f, Color(0xFFF0C95C))
 
-    // Founders' Gray: black braid across the chest at every button
-    if (u.coat == com.example.domain.model.CoatColor.HERITAGE_GRAY) for (i in 0 until 7) {
-        val yy = y(0.226f + i * 0.031f)
-        drawLine(Color(0xFF1B1B1D), Offset(x(0.405f), yy), Offset(x(0.595f), yy), strokeWidth = H * 0.0055f, cap = StrokeCap.Round)
-        drawCircle(Color(0xFF1B1B1D), radius = W * 0.008f, center = Offset(x(0.405f), yy))
-        drawCircle(Color(0xFF1B1B1D), radius = W * 0.008f, center = Offset(x(0.595f), yy))
+    // Founders' Gray: Aegis crimson piping down the front on either side of the buttons and along the hem
+    if (u.coat == com.example.domain.model.CoatColor.HERITAGE_GRAY) {
+        val piping = Color(0xFF8C1D28)
+        for (side in listOf(-1f, 1f)) drawLine(piping, Offset(x(0.5f + side * 0.026f), y(0.214f)), Offset(x(0.5f + side * 0.026f), y(0.455f)), strokeWidth = W * 0.006f)
+        drawPath(Path().apply { moveTo(x(0.322f), y(0.437f)); lineTo(x(0.5f), y(0.458f)); lineTo(x(0.678f), y(0.437f)) }, piping, style = Stroke(W * 0.006f))
     }
     // A single column of brass buttons down the center
     for (i in 0 until 7) drawButton(Offset(x(0.5f), y(0.226f + i * 0.031f)), W * 0.017f, button, u.buttons == com.example.domain.model.ButtonStyle.AEGIS_CREST)
@@ -736,15 +738,16 @@ private fun DrawScope.drawShoulderBoards(box: Rect, look: CadetLook, trim: Color
         // Gold aiguillette: braided loops from the left shoulder under the arm, with brass-tipped aiglets
         for (loop in 0..2) {
             val p = Path().apply {
-                moveTo(x(0.74f), y(0.207f))
-                cubicTo(x(0.76f + loop * 0.006f), y(0.25f + loop * 0.018f), x(0.66f), y(0.285f + loop * 0.016f), x(0.62f - loop * 0.01f), y(0.235f + loop * 0.01f))
+                // Looped under the arm, clear of the ribbon rack on the breast
+                moveTo(x(0.745f), y(0.208f))
+                cubicTo(x(0.775f + loop * 0.006f), y(0.26f + loop * 0.02f), x(0.715f), y(0.30f + loop * 0.016f), x(0.685f - loop * 0.004f), y(0.222f + loop * 0.004f))
             }
             drawPath(p, Gold, style = Stroke(W * 0.010f, cap = StrokeCap.Round))
             drawPath(p, GoldDark, style = Stroke(W * 0.010f, cap = StrokeCap.Round, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(W * 0.006f, W * 0.008f))))
         }
         for (i in 0..1) {
-            val tip = Offset(x(0.61f + i * 0.02f), y(0.255f + i * 0.012f))
-            drawLine(Gold, Offset(x(0.615f + i * 0.01f), y(0.238f)), tip, strokeWidth = W * 0.008f)
+            val tip = Offset(x(0.69f + i * 0.016f), y(0.262f + i * 0.01f))
+            drawLine(Gold, Offset(x(0.688f + i * 0.008f), y(0.228f)), tip, strokeWidth = W * 0.008f)
             drawPath(Path().apply { moveTo(tip.x - W * 0.008f, tip.y); lineTo(tip.x, tip.y + H * 0.012f); lineTo(tip.x + W * 0.008f, tip.y); close() }, Brass)
         }
     }
