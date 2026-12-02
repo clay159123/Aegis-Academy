@@ -222,9 +222,15 @@ object Dilemmas {
     /** The company a rivalry dilemma's instigator's company squares off against. */
     fun rivalOf(c: Cadet): Company = Company.entries[(c.company.ordinal + 1 + Math.floorMod(c.faceSeed, 3)) % Company.entries.size]
 
-    private fun GameState.company(co: Company, f: (Cadet) -> Cadet) = copy(cadets = cadets.map { if (it.company == co) f(it) else it })
+    private fun GameState.company(co: Company, f: (Cadet) -> Cadet): GameState {
+        val staff = ChainOfCommand.staffIds(academy)
+        return copy(cadets = cadets.map { if (it.company == co && it.id !in staff) f(it) else it })
+    }
     private fun AcademyState.points(co: Company, d: Int) = copy(companyPoints = companyPoints + (co to ((companyPoints[co] ?: 0) + d).coerceAtLeast(0)))
-    private fun pickInstigator(s: GameState, r: Random) = s.cadets.filter { it.classYear == ClassYear.YEARLING || it.classYear == ClassYear.SECOND_CLASS }.randomOrNull(r)
+    private fun pickInstigator(s: GameState, r: Random): Cadet? {
+        val staff = ChainOfCommand.staffIds(s.academy)
+        return s.cadets.filter { (it.classYear == ClassYear.YEARLING || it.classYear == ClassYear.SECOND_CLASS) && it.id !in staff }.randomOrNull(r)
+    }
 
     /** Rivalries between the companies. They share the normal dilemma odds, so each is rare. */
     private val rivalries: List<Dilemma> = listOf(

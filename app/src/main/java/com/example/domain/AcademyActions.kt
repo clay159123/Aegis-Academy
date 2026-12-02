@@ -88,11 +88,15 @@ object AcademyActions {
         if (!ChainOfCommand.eligible(billet, cadet)) return Outcome.Refused("${cadet.formalName} is not eligible for ${billet.title}.")
         // A cadet holds one billet at a time.
         val billets = state.academy.billets.filterValues { it != cadetId } + (billet to cadetId)
-        return Outcome.Ok(state.copy(academy = state.academy.copy(billets = billets)), "${cadet.formalName} appointed ${billet.title}.")
+        // Joining Corps Staff takes him out of his company; leaving it sends him back to one
+        val (settled, notes) = ChainOfCommand.settle(state, state.copy(academy = state.academy.copy(billets = billets)))
+        return Outcome.Ok(LeadershipReviews.prune(settled), (listOf("${cadet.formalName} appointed ${billet.title}.") + notes).joinToString(" "))
     }
 
     fun vacate(state: GameState, billet: Billet): GameState =
-        state.copy(academy = state.academy.copy(billets = state.academy.billets - billet))
+        LeadershipReviews.prune(ChainOfCommand.settle(state, state.copy(academy = state.academy.copy(billets = state.academy.billets - billet))).first)
+
+    fun settleBilletReview(state: GameState, index: Int, verdict: com.example.domain.model.BilletVerdict) = LeadershipReviews.settle(state, index, verdict)
 
     /** Confers a board award on one of the board's candidates, within the annual limit. */
     fun confer(state: GameState, award: com.example.domain.model.Award, cadetId: String): Outcome {
@@ -132,12 +136,13 @@ object AcademyActions {
         }
         val vacant = billets.size - slate.size
         val squads = billets.first().role == com.example.domain.model.BilletRole.SQUAD_LEADER
+        val appointed = state.copy(academy = state.academy.copy(
+            billets = keep + slate,
+            appointmentsPending = if (squads) state.academy.appointmentsPending else false,
+            squadLeadersPending = if (squads) false else state.academy.squadLeadersPending
+        ))
         return Outcome.Ok(
-            state.copy(academy = state.academy.copy(
-                billets = keep + slate,
-                appointmentsPending = if (squads) state.academy.appointmentsPending else false,
-                squadLeadersPending = if (squads) false else state.academy.squadLeadersPending
-            )),
+            LeadershipReviews.prune(ChainOfCommand.settle(state, appointed).first),
             (if (squads) "The squad leaders are chosen" else "The year's appointments are made") +
                 if (vacant > 0) ", with $vacant ${if (vacant == 1) "billet" else "billets"} left vacant." else "."
         )

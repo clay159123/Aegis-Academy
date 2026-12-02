@@ -137,6 +137,14 @@ fun CommandScreen(
                     TextButton(onClick = onOpenCorps) { Text("Open the Corps tab") }
                 }
             }
+            if (a.billetReviews.isNotEmpty()) item {
+                StoneCard(title = "Leadership Reviews", trailing = { Pill("${a.billetReviews.size}", LocalAcademyColors.current.warning) }) {
+                    val relieve = a.billetReviews.count { it.advice == com.example.domain.model.BilletVerdict.RELIEVE }
+                    Text("${a.billetReviews.size} ${if (a.billetReviews.size == 1) "cadet in a leadership position has" else "cadets in leadership positions have"} slipped" +
+                        (if (relieve > 0) ". The staff advises relieving $relieve." else "."), style = MaterialTheme.typography.bodyMedium)
+                    TextButton(onClick = onOpenCorps) { Text("Review them") }
+                }
+            }
             if (a.reviews.isNotEmpty()) item {
                 StoneCard(title = "Conduct Reviews") {
                     Text("${a.reviews.size} award ${if (a.reviews.size == 1) "holder's conduct is" else "holders' conduct is"} under review. Decide whether to revoke.",

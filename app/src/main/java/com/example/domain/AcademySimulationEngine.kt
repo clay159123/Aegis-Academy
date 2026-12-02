@@ -169,26 +169,28 @@ object AcademySimulationEngine {
         val juniorCorps = junior(Billet.DEPUTY_COMMANDER)
         val juniorCompanies = Company.entries.filter { co -> junior(Billet.of(BilletRole.COMPANY_COMMANDER, co)) || junior(Billet.of(BilletRole.EXECUTIVE_OFFICER, co)) }.toSet()
         val billetIds = billetHolders.values.map { it.id }.toSet()
+        // Corps Staff stand apart from the companies: no company trait, company leaders or squad
+        val staff = ChainOfCommand.staffIds(academy)
 
         // 3) Cadet development, fatigue, morale, conduct
         var incidents = 0
         val separated = mutableListOf<Cadet>()
         val developed = input.cadets.mapNotNull { c0 ->
             var c = c0
-            Attribute.entries.forEach { a -> c = c.withAttr(a, c.attr(a) + growth(c0, a, companyHours.getValue(c0.company).getValue(a), curriculum.rigor) * SpecialtyRules.growthBoost(c0, a)) }
+            Attribute.entries.forEach { a -> c = c.withAttr(a, c.attr(a) + growth(c0, a, (if (c0.id in staff) attrHours else companyHours.getValue(c0.company)).getValue(a), curriculum.rigor) * SpecialtyRules.growthBoost(c0, a)) }
             if (c.id in billetIds) c = c.withAttr(Attribute.LEADERSHIP, c.leadership + 0.35 * c.potential * headroom(c.leadership))
 
             val fatigue = c.fatigue + load(curriculum) * 0.9 * fitnessStrain(c.fitness) - recovery * c.fatigue - 15.0
             c = c.copy(fatigue = fatigue.coerceIn(0.0, 100.0))
 
-            val target = 62.0 + (academy.honor - 50) * 0.15 + fcMorale + uniformMorale + campusMorale + AwardRules.moraleBonus(c) + companyLead.getValue(c.company) + squadMorale(c0) -
+            val target = 62.0 + (academy.honor - 50) * 0.15 + fcMorale + uniformMorale + campusMorale + AwardRules.moraleBonus(c) + (if (c.id in staff) 0.0 else companyLead.getValue(c.company) + squadMorale(c0)) -
                 c.fatigue * 0.35 - (if (c.onProbation) 8.0 else 0.0) -
                 (if (c.specialtyOverdue) SpecialtyRules.OVERDUE_MORALE else 0.0) -
-                (if (c.classYear == ClassYear.FIRSTIE && (juniorCorps || c.company in juniorCompanies)) JUNIOR_RESENTMENT else 0.0)
+                (if (c.classYear == ClassYear.FIRSTIE && (juniorCorps || (c.id !in staff && c.company in juniorCompanies))) JUNIOR_RESENTMENT else 0.0)
             val morale = c.morale + (target - c.morale) * 0.2 + rng.nextDouble(-2.0, 2.0)
             c = c.copy(morale = morale.coerceIn(0.0, 100.0))
 
-            val pIncident = (((60 - c.discipline) * 0.004 + (50 - c.morale) * 0.003 + if (c.fatigue > 70) 0.02 else 0.0) * 1.25 * companyConduct.getValue(c.company)).coerceIn(0.0, 0.35)
+            val pIncident = (((60 - c.discipline) * 0.004 + (50 - c.morale) * 0.003 + if (c.fatigue > 70) 0.02 else 0.0) * 1.25 * (if (c.id in staff) 1.0 else companyConduct.getValue(c.company))).coerceIn(0.0, 0.35)
             if (rng.nextDouble() < pIncident) {
                 incidents++
                 c = c.copy(demerits = c.demerits + 2 + rng.nextInt(3))
@@ -210,7 +212,7 @@ object AcademySimulationEngine {
         }
 
         // Doubts, resignations and medical discharges
-        val week = AttritionRules.weekly(cadets, start, curriculum.rigor, rng, squadSteadiness)
+        val week = AttritionRules.weekly(cadets, start, curriculum.rigor, rng) { c -> if (c.id in staff) 1.0 else squadSteadiness(c) }
         cadets = week.cadets
         lines += week.lines
         week.departed.forEach { (c, why) -> lines += ReportLine(ReportTone.BAD, "${c.formalName} (${c.classYear.title}) $why.") }
@@ -242,12 +244,12 @@ object AcademySimulationEngine {
             val score = avgDiscipline * 0.5 + academy.honor * 0.3 + regalia * 0.2 + decorations
             val delta = ((score - 55) / 2).roundToInt().coerceIn(-15, 20)
             academy = academy.copy(prestige = (academy.prestige + delta).coerceIn(0, 1000))
-            Intramurals.score(academy, "Intramurals · inspection", Intramurals.inspection(cadets)).let { (a2, l) -> academy = a2; lines += l }
+            Intramurals.score(academy, "Intramurals · inspection", Intramurals.inspection(cadets.filter { it.id !in staff })).let { (a2, l) -> academy = a2; lines += l }
             lines += ReportLine(ReportTone.CEREMONY, "Midterm Inspection scored ${score.roundToInt()} (discipline ${avgDiscipline.roundToInt()}, honor ${academy.honor.roundToInt()}, regalia $regalia, decorations +${decorations.roundToInt()}). Prestige ${Dilemmas.signed(delta)}.")
         }
         if (academy.week == Intramurals.FIELD_DAY_WEEK) {
             title = "Field Day"
-            Intramurals.score(academy, "Field Day", Intramurals.fieldDay(cadets, rng)).let { (a2, l) -> academy = a2; lines += l }
+            Intramurals.score(academy, "Field Day", Intramurals.fieldDay(cadets.filter { it.id !in staff }, rng)).let { (a2, l) -> academy = a2; lines += l }
         }
         if (academy.week == AcademyState.WEEKS_PER_SEMESTER) {
             title = "${academy.semester.label} Final Examinations"
@@ -259,8 +261,8 @@ object AcademySimulationEngine {
             academy.billets.filterValues { it !in present }.keys.forEach { lines += ReportLine(ReportTone.WARN, "The ${it.title} billet is now vacant.") }
             academy = academy.copy(billets = academy.billets.filterValues { it in present })
             academy = academy.copy(prestige = (academy.prestige + exam.prestigeDelta).coerceIn(0, 1000))
-            Intramurals.score(academy, "Intramurals · exams", Intramurals.exams(cadets, exam.scores)).let { (a2, l) -> academy = a2; lines += l }
-            Intramurals.score(academy, "Intramurals · conduct", Intramurals.conduct(cadets)).let { (a2, l) -> academy = a2; lines += l }
+            Intramurals.score(academy, "Intramurals · exams", Intramurals.exams(cadets.filter { it.id !in staff }, exam.scores)).let { (a2, l) -> academy = a2; lines += l }
+            Intramurals.score(academy, "Intramurals · conduct", Intramurals.conduct(cadets.filter { it.id !in staff })).let { (a2, l) -> academy = a2; lines += l }
             val awarded = AwardRules.awardAtFinals(GameState(academy, curriculum, cadets, alumni, input.uniform), exam.scores, rng)
             academy = awarded.state.academy
             cadets = awarded.state.cadets
@@ -273,6 +275,20 @@ object AcademySimulationEngine {
                 alumni = grad.alumni
                 lines += grad.lines
             }
+        }
+
+        // Cadets who left Corps Staff this week (graduation, the year's stand-down, departures) rejoin a company
+        run {
+            val (settled, notes) = ChainOfCommand.settle(input, GameState(academy, curriculum, cadets, alumni, input.uniform))
+            cadets = settled.cadets
+            notes.forEach { lines += ReportLine(ReportTone.NEUTRAL, it) }
+        }
+        // Billet holders whose conduct, standing or performance has slipped go to review
+        run {
+            val state = LeadershipReviews.prune(GameState(academy, curriculum, cadets, alumni, input.uniform))
+            val (flagged, l) = LeadershipReviews.flag(input, state, midterm = academy.week == AcademyState.MIDTERM_WEEK)
+            academy = flagged.academy
+            lines += l
         }
 
         // Awards whose holders' conduct or standing has slipped go to review

@@ -50,7 +50,7 @@ private const val CAPTION = 0.10f
  */
 @Composable
 fun CompanyPhoto(game: GameState, company: Company, modifier: Modifier = Modifier) {
-    val members = game.cadets.filter { it.company == company }
+    val members = com.example.domain.ChainOfCommand.members(game, company)
     val commanderId = game.academy.billets[com.example.domain.model.Billet.of(com.example.domain.model.BilletRole.COMPANY_COMMANDER, company)]
     // Rows front to back: Firsties first, commander in the middle of the front row.
     val rows: List<List<Cadet>> = ClassYear.entries.reversed().flatMap { y ->
