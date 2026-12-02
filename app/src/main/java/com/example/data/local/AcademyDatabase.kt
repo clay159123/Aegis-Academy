@@ -44,6 +44,7 @@ data class AcademyEntity(
     val recentDilemmasCsv: String,
     val inboxCsv: String = "",
     val recentInboxCsv: String = "",
+    val calendarCsv: String = "",
     /** "cadetId|AWARD|reason" per line */
     val reviewsText: String,
     val billetReviewsText: String = "",
@@ -175,7 +176,7 @@ interface AcademyDao {
 
 @Database(
     entities = [AcademyEntity::class, CadetEntity::class, AlumnusEntity::class, ReportEntity::class],
-    version = 15,
+    version = 16,
     exportSchema = false
 )
 abstract class AcademyDatabase : RoomDatabase() {

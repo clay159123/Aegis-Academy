@@ -85,7 +85,8 @@ class AcademyRepository(private val dao: AcademyDao) {
             companyPointsCsv = academy.companyPoints.entries.joinToString(";") { "${it.key.name}=${it.value}" },
             streamersCsv = academy.streamers.entries.joinToString(";") { "${it.key.name}=${it.value.joinToString(",")}" },
             recentDilemmasCsv = academy.recentDilemmas.joinToString(","),
-            inboxCsv = academy.inbox.joinToString(";") { "${it.key}@${it.expiresTurn}" },
+            inboxCsv = academy.inbox.joinToString(";") { "${it.key}@${it.expiresTurn}@${it.arg}" },
+            calendarCsv = academy.calendar.joinToString(";") { "${it.type.name}@${it.turn}@${if (it.invited) 1 else 0}" },
             recentInboxCsv = academy.recentInbox.joinToString(","),
             campusCsv = academy.campus.entries.joinToString(";") { "${it.key.name}=${it.value}" },
             classSizesCsv = academy.classSizes.entries.joinToString(";") { "${it.key}=${it.value}" },
@@ -114,7 +115,17 @@ class AcademyRepository(private val dao: AcademyDao) {
             companyPoints = pairs(companyPointsCsv).mapNotNull { (k, v) -> (Company.entries.firstOrNull { it.name == k } ?: return@mapNotNull null) to (v.toIntOrNull() ?: 0) }.toMap(),
             streamers = pairs(streamersCsv).mapNotNull { (k, v) -> (Company.entries.firstOrNull { it.name == k } ?: return@mapNotNull null) to v.split(",").mapNotNull { it.toIntOrNull() } }.toMap(),
             recentDilemmas = recentDilemmasCsv.split(",").filter { it.isNotBlank() },
-            inbox = inboxCsv.split(";").mapNotNull { e -> e.substringAfter("@", "").toIntOrNull()?.let { com.example.domain.model.InboxEntry(e.substringBefore("@"), it) } },
+            inbox = inboxCsv.split(";").mapNotNull { e ->
+                val p = e.split("@")
+                val exp = p.getOrNull(1)?.toIntOrNull() ?: return@mapNotNull null
+                com.example.domain.model.InboxEntry(p[0], exp, p.getOrNull(2)?.toIntOrNull() ?: 0)
+            },
+            calendar = calendarCsv.split(";").mapNotNull { e ->
+                val p = e.split("@")
+                val type = com.example.domain.model.EventType.entries.firstOrNull { it.name == p.getOrNull(0) } ?: return@mapNotNull null
+                val turn = p.getOrNull(1)?.toIntOrNull() ?: return@mapNotNull null
+                com.example.domain.model.Booking(type, turn, p.getOrNull(2) == "1")
+            },
             recentInbox = recentInboxCsv.split(",").filter { it.isNotBlank() },
             classSizes = pairs(classSizesCsv).mapNotNull { (k, v) -> (k.toIntOrNull() ?: return@mapNotNull null) to (v.toIntOrNull() ?: return@mapNotNull null) }.toMap(),
             campus = pairs(campusCsv).mapNotNull { (k, v) ->

@@ -96,6 +96,9 @@ object AcademyActions {
     fun vacate(state: GameState, billet: Billet): GameState =
         LeadershipReviews.prune(ChainOfCommand.settle(state, state.copy(academy = state.academy.copy(billets = state.academy.billets - billet))).first)
 
+    fun bookEvent(state: GameState, type: com.example.domain.model.EventType, week: Int) = Calendar.book(state, type, week)
+    fun cancelEvent(state: GameState, turn: Int) = Calendar.cancel(state, turn)
+
     fun answerInbox(state: GameState, index: Int, choice: Int) = Inbox.answer(state, index, choice)
 
     fun settleBilletReview(state: GameState, index: Int, verdict: com.example.domain.model.BilletVerdict) = LeadershipReviews.settle(state, index, verdict)

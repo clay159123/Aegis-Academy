@@ -156,7 +156,9 @@ fun AcademyApp(vm: AcademyViewModel) {
                 onGrantTreasury = vm::grantTreasury,
                 onGrantPrestige = vm::grantPrestige,
                 onGrantHonor = vm::grantHonor,
-                onAnswerInbox = vm::answerInbox
+                onAnswerInbox = vm::answerInbox,
+                onBookEvent = vm::bookEvent,
+                onCancelEvent = vm::cancelEvent
             )
             Tab.CAMPUS -> CampusScreen(game, padding, onBuild = vm::build, onRush = vm::rush)
             Tab.ACADEMICS -> AcademicsScreen(game, padding, onSetHours = vm::setHours, onSetRigor = vm::setRigor)

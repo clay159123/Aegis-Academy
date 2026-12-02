@@ -113,6 +113,8 @@ class AcademyViewModel(app: Application) : AndroidViewModel(app) {
     fun sortPlebes(p: Map<String, com.example.domain.model.Company>) { _ui.value.game?.let { apply(AcademyActions.sortPlebes(it, p)) } }
     fun adjournBoard() { _ui.value.game?.let { apply(AcademyActions.adjournBoard(it)) } }
     fun confer(a: com.example.domain.model.Award, cadetId: String) { _ui.value.game?.let { apply(AcademyActions.confer(it, a, cadetId)) } }
+    fun bookEvent(type: com.example.domain.model.EventType, week: Int) { _ui.value.game?.let { apply(AcademyActions.bookEvent(it, type, week)) } }
+    fun cancelEvent(turn: Int) { _ui.value.game?.let { apply(AcademyActions.cancelEvent(it, turn)) } }
     fun answerInbox(index: Int, choice: Int) { _ui.value.game?.let { apply(AcademyActions.answerInbox(it, index, choice)) } }
     fun settleBilletReview(index: Int, verdict: com.example.domain.model.BilletVerdict) { _ui.value.game?.let { apply(AcademyActions.settleBilletReview(it, index, verdict)) } }
     fun settleReview(index: Int, revoke: Boolean) { _ui.value.game?.let { apply(AcademyActions.settleReview(it, index, revoke)) } }
