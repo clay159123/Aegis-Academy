@@ -94,7 +94,7 @@ enum class CoatColor(override val title: String, val argb: Long, val shadeArgb: 
     MIDNIGHT("Midnight Slate", 0xFF2C3340, 0xFF1F252F, 2, 10),
     GRANITE("Aegis Granite", 0xFF4A5261, 0xFF394150, 3, 13),
     CADET_GRAY("Cadet Gray", 0xFF7D828A, 0xFF62666D, 4, 16),
-    /** Heritage: the founding-era gray, warmer in tone, piped in black down the front. */
+    /** Heritage: the founding-era gray, warmer in tone, piped in Aegis crimson down the front. */
     HERITAGE_GRAY("Founders' Gray", 0xFF8A8780, 0xFF6C6A64, 4, 17)
 }
 

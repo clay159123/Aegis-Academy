@@ -229,9 +229,9 @@ private fun DrawScope.drawParadeDetails(box: Rect, cadet: Cadet, look: CadetLook
     if (look.commander && u.commanderMark == com.example.domain.model.CommanderMark.COLLAR_STARS)
         for (s in listOf(-1f, 1f)) drawStar(Offset(x(0.5f + s * 0.078f), y(0.2f)), W * 0.021f, Color(0xFFF0C95C))
 
-    // Founders' Gray: black piping down the front on either side of the buttons and along the hem
+    // Founders' Gray: Aegis crimson piping down the front on either side of the buttons and along the hem
     if (u.coat == com.example.domain.model.CoatColor.HERITAGE_GRAY) {
-        val piping = Color(0xFF1B1B1D)
+        val piping = Color(0xFF8C1D28)
         for (side in listOf(-1f, 1f)) drawLine(piping, Offset(x(0.5f + side * 0.026f), y(0.214f)), Offset(x(0.5f + side * 0.026f), y(0.455f)), strokeWidth = W * 0.006f)
         drawPath(Path().apply { moveTo(x(0.322f), y(0.437f)); lineTo(x(0.5f), y(0.458f)); lineTo(x(0.678f), y(0.437f)) }, piping, style = Stroke(W * 0.006f))
     }
