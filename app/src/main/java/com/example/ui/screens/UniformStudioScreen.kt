@@ -93,6 +93,12 @@ fun UniformStudioScreen(game: GameState, contentPadding: PaddingValues, onChange
     val extra = LocalAcademyColors.current
     var mode by rememberSaveable { mutableStateOf(UniformMode.PARADE) }
     var selected by rememberSaveable { mutableStateOf(RankGroup.PLEBE) }
+    // Cards start collapsed; tap a title to open it
+    var coatOpen by rememberSaveable { mutableStateOf(false) }
+    var kitOpen by rememberSaveable { mutableStateOf(false) }
+    var regaliaOpen by rememberSaveable { mutableStateOf(false) }
+    var markingsOpen by rememberSaveable { mutableStateOf(false) }
+    var fieldOpen by rememberSaveable { mutableStateOf(false) }
     val qm = com.example.domain.CampusRules.qmTier(game.academy)
     val heritage = com.example.domain.CampusRules.heritageTier(game.academy)
     val counts = UniformRules.groupCounts(game)
@@ -161,7 +167,7 @@ fun UniformStudioScreen(game: GameState, contentPadding: PaddingValues, onChange
             val who = "${selected.title} (${counts[selected] ?: 0})"
             val bill = "${money(UniformRules.groupCost(game, selected))}/wk"
             item {
-                StoneCard(title = "Dress Coat · ${selected.short}", trailing = { Pill(bill, extra.brass) }) {
+                StoneCard(title = "Dress Coat · ${selected.short}", trailing = { Pill(bill, extra.brass) }, collapsed = !coatOpen, onToggle = { coatOpen = !coatOpen }) {
                     Text("$who · ${UniformRules.dressPoints(d)} pts · smartness ${UniformRules.smartness(d).roundToInt()}/70", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OptionGroup("Coat", CoatColor.entries, d.coat, qm, heritage, pts) { setDress(d.copy(coat = it)) }
                     OptionGroup("Collar & cuff trim", TrimColor.entries, d.trim, qm, heritage, pts) { setDress(d.copy(trim = it)) }
@@ -169,7 +175,7 @@ fun UniformStudioScreen(game: GameState, contentPadding: PaddingValues, onChange
                 }
             }
             item {
-                StoneCard(title = "Parade Kit · ${selected.short}") {
+                StoneCard(title = "Parade Kit · ${selected.short}", collapsed = !kitOpen, onToggle = { kitOpen = !kitOpen }) {
                     OptionGroup("Headgear", Headgear.entries, d.headgear, qm, heritage, pts) { setDress(d.copy(headgear = it)) }
                     OptionGroup("Belt", Belts.entries, d.belts, qm, heritage, pts) { setDress(d.copy(belts = it)) }
                     OptionGroup("Trousers", Trousers.entries, d.trousers, qm, heritage, pts) { setDress(d.copy(trousers = it)) }
@@ -180,7 +186,7 @@ fun UniformStudioScreen(game: GameState, contentPadding: PaddingValues, onChange
             item {
                 val g = d.regalia
                 fun set(n: RankRegalia) = onChange(u.withRegalia(selected, n))
-                StoneCard(title = "Regalia · ${selected.short}") {
+                StoneCard(title = "Regalia · ${selected.short}", collapsed = !regaliaOpen, onToggle = { regaliaOpen = !regaliaOpen }) {
                     selected.ranks.forEach { r -> Text(rankNote(r), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     Text("Distinction for the chain of command: plume +1, sash +2, sabre +1, colored insignia +1. This group: ${UniformRules.distinction(g)}.",
                         style = MaterialTheme.typography.bodySmall, color = extra.brass, modifier = Modifier.padding(top = 4.dp))
@@ -206,7 +212,7 @@ fun UniformStudioScreen(game: GameState, contentPadding: PaddingValues, onChange
                 }
             }
             item {
-                StoneCard(title = "Specialty Markings") {
+                StoneCard(title = "Specialty Markings", collapsed = !markingsOpen, onToggle = { markingsOpen = !markingsOpen }) {
                     Text("Academy-wide: how each cadet's specialty shows on parade. Undeclared cadets wear plain brass.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OptionGroup("Style", com.example.domain.model.SpecialtyMark.entries, u.specialtyMark, qm, heritage) { onChange(u.copy(specialtyMark = it)) }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
@@ -216,7 +222,7 @@ fun UniformStudioScreen(game: GameState, contentPadding: PaddingValues, onChange
             }
         } else {
             item {
-                StoneCard(title = "Field Uniform") {
+                StoneCard(title = "Field Uniform", collapsed = !fieldOpen, onToggle = { fieldOpen = !fieldOpen }) {
                     Text("Academy-wide: every cadet wears the same field uniform.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OptionGroup("Pattern", FieldPattern.entries, u.fieldPattern, qm, heritage, { "${it.smart} pts" }) { onChange(u.copy(fieldPattern = it)) }
                     OptionGroup("Cover", FieldCover.entries, u.fieldCover, qm, heritage, { "${it.smart} pts" }) { onChange(u.copy(fieldCover = it)) }
@@ -262,7 +268,8 @@ private fun ScoreCard(game: GameState) {
     val score = UniformRules.regaliaScore(game)
     val morale = UniformRules.moraleEffect(game)
     val counts = UniformRules.groupCounts(game)
-    StoneCard(title = "Regalia", trailing = { Pill("Score $score / 100", extra.brass) }) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    StoneCard(title = "Regalia Score", trailing = { Pill("$score / 100", extra.brass) }, collapsed = !open, onToggle = { open = !open }) {
         val smart = UniformRules.paradeSmartness(u, counts)
         StatBar("Smartness", smart / 70.0 * 100, suffix = "${smart.roundToInt()}/70")
         Text("Each group's dress, weighted by how many cadets wear it: " +
