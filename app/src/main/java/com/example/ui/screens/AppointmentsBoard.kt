@@ -122,7 +122,8 @@ fun AppointmentsBoard(game: GameState, onConfirm: (Map<Billet, String>) -> Unit)
                                             Text(roleBlurb(b.role), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                             val candidates = ChainOfCommand.candidates(game.cadets, b)
                                             if (candidates.isEmpty()) Text("No eligible cadet.", style = MaterialTheme.typography.bodySmall)
-                                            candidates.filter { it.id !in serving }.take(8).forEach { c ->
+                                            // A cadet already chosen for another position drops off this list
+                                            candidates.filter { it.id !in serving && (holderOf[it.id] == null || holderOf[it.id] == b) }.take(8).forEach { c ->
                                                 CandidateRow(game, b, c, holderOf[c.id], isRecommended = recommended[b] == c.id, selected = slate[b] == c.id) {
                                                     holderOf[c.id]?.let { slate.remove(it) }
                                                     slate[b] = c.id

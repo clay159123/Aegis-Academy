@@ -21,7 +21,7 @@ object StarterAcademy {
         ClassYear.entries.forEach { year ->
             repeat(sizes.getValue(year)) { i ->
                 val (co, sq) = ChainOfCommand.placement(cadets.filter { it.classYear == year })
-                val c = CadetFactory.create(rng, "c${++n}", year, co).copy(squad = sq)
+                val c = CadetFactory.create(rng, "c${++n}", year, co, taken = cadets.map { it.lastName }.toSet()).copy(squad = sq)
                 // Upperclassmen chose long ago; about half the Yearlings have too.
                 val settled = year.ordinal >= ClassYear.SECOND_CLASS.ordinal || (year == ClassYear.YEARLING && i % 2 == 0)
                 cadets += if (settled) c.copy(specialty = c.declared ?: SpecialtyRules.preference(c, rng), declared = null) else c

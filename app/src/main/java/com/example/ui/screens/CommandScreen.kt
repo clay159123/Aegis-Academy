@@ -122,7 +122,8 @@ fun CommandScreen(
                     }
                 }
             }
-            val waverers = com.example.domain.AttritionRules.wavering(game).size
+            // Cadets you've already talked with this week drop off; the card goes once you've seen them all
+            val waverers = com.example.domain.AttritionRules.wavering(game).count { it.counseledTurn != a.turn }
             if (waverers > 0) item {
                 StoneCard(title = "Cadets at Risk") {
                     Text("$waverers ${if (waverers == 1) "cadet is" else "cadets are"} thinking of leaving the academy.", style = MaterialTheme.typography.bodyMedium)

@@ -35,6 +35,8 @@ object AcademySimulationEngine {
     const val COMMISSIONING_GRANT = 800
 
     // ---- Development ----
+    /** Where honor settles with no Drill & Honor hours, an average corps and an average Corps Commander. */
+    const val HONOR_BASE = 50.0
     const val GROWTH_PER_HOUR = 0.15
     const val DEMERIT_LIMIT = 15
     const val PROBATION_SCORE = 30.0
@@ -224,7 +226,7 @@ object AcademySimulationEngine {
 
         // 4) Honor
         val avgDiscipline = cadets.averageOf { it.discipline }
-        val honorTarget = 50 + curriculum.hoursFor(Pillar.DRILL_HONOR) * 2.5 + (avgDiscipline - 45) * 0.5 + fcHonor + CampusRules.honorTargetBonus(start)
+        val honorTarget = HONOR_BASE + curriculum.hoursFor(Pillar.DRILL_HONOR) * 2.5 + (avgDiscipline - 45) * 0.5 + fcHonor + CampusRules.honorTargetBonus(start)
         val honor = academy.honor + (honorTarget - academy.honor) * 0.08 - incidents * 0.4
         academy = academy.copy(honor = honor.coerceIn(0.0, 100.0))
         val prestigeDrift = when { academy.honor >= 80 && academy.week % 2 == 0 -> 1; academy.honor < 40 -> -1; else -> 0 }
@@ -413,7 +415,7 @@ object AcademySimulationEngine {
         val plebes = mutableListOf<Cadet>()
         repeat(intake) { i ->
             val (co, sq) = ChainOfCommand.placement(remaining + plebes)
-            plebes += CadetFactory.create(rng, "c${nextId + i}", ClassYear.PLEBE, co, quality0).copy(squad = sq)
+            plebes += CadetFactory.create(rng, "c${nextId + i}", ClassYear.PLEBE, co, quality0, taken = (remaining + plebes).map { it.lastName }.toSet()).copy(squad = sq)
         }
         lines += ReportLine(ReportTone.GOOD, "$intake new plebes reported for Year ${academy.year + 1}" +
             (if (applicants > room) " (the corps is full at ${ChainOfCommand.MAX_CORPS})" else " from $applicants applicants") + ". Classes moved up.")
