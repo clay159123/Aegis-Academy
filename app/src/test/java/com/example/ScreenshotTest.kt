@@ -216,6 +216,26 @@ class ScreenshotTest {
         val s = s0.copy(academy = s0.academy.copy(billetReviews = r))
         shoot("leadership") { CorpsScreen(s, PaddingValues(), { _, _ -> }, { _, _ -> }, {}) }
     }
+    @Test fun officerInsignia() {
+        val s = newAcademy(42)
+        val ranks = listOf(com.example.domain.model.CadetRank.LIEUTENANT, com.example.domain.model.CadetRank.FIRST_LIEUTENANT, com.example.domain.model.CadetRank.CAPTAIN, com.example.domain.model.CadetRank.MAJOR, com.example.domain.model.CadetRank.FIRST_CAPTAIN)
+        shoot("officer_insignia") {
+            androidx.compose.foundation.layout.Column {
+                com.example.domain.model.OfficerInsignia.entries.forEach { style ->
+                    androidx.compose.material3.Text(style.title)
+                    androidx.compose.foundation.layout.Row {
+                        ranks.forEach { r ->
+                            androidx.compose.foundation.layout.Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                                com.example.ui.components.CadetFigure(s.cadets[2], com.example.ui.components.CadetLook(s.uniform, r, company = com.example.domain.model.Company.BRAVO,
+                                    corpsStaff = r.ordinal >= com.example.domain.model.CadetRank.MAJOR.ordinal, commander = false, officerInsignia = style), androidx.compose.ui.unit.Dp(112f))
+                                androidx.compose.material3.Text(r.short)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
     @Test fun guidons() {
         val s = newAcademy(42).let { it.copy(academy = it.academy.copy(streamers = mapOf(com.example.domain.model.Company.ALPHA to listOf(1, 2, 3), com.example.domain.model.Company.CHARLIE to listOf(4)))) }
         shoot("guidons") {

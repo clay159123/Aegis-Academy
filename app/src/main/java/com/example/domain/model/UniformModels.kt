@@ -70,6 +70,14 @@ enum class RankGroup(val title: String, val short: String, val isOfficer: Boolea
     val ranks: List<CadetRank> get() = CadetRank.entries.filter { it.group == this }
 }
 
+/** How cadet officers show their rank. NCOs always wear sleeve chevrons. */
+enum class OfficerInsignia(val title: String) {
+    CHEVRONS("Sleeve chevrons"),
+    PIPS("Shoulder-board pips"),
+    CUFF_BRAID("Cuff braid"),
+    BOTH("Cuff braid and pips")
+}
+
 enum class UniformMode(val title: String) { PARADE("Parade"), FIELD("Field") }
 
 /**
