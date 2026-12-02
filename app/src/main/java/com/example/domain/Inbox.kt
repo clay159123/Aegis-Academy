@@ -27,6 +27,7 @@ object Inbox {
         TAC("Tactical Officers"),
         ALUMNI("Alumni Association"),
         AEGIS("Aegis Command"),
+        INVITATION("Invitation"),
         PRESS("The Press"),
         FAMILY("A Cadet's Family"),
         CADETS("The Corps")
@@ -38,6 +39,8 @@ object Inbox {
         val hours: Int = 0,
         val cost: Int = 0,
         val available: (GameState, Cadet?) -> Boolean = { _, _ -> true },
+        /** Accepting an invitation: puts its event on the calendar for the invited week. */
+        val schedules: Boolean = false,
         val apply: (GameState, Cadet?, Random) -> Pair<GameState, List<ReportLine>>
     )
 
@@ -52,7 +55,9 @@ object Inbox {
         /** What happens if it goes unanswered. */
         val lapse: (GameState, Cadet?) -> Pair<GameState, List<ReportLine>> = { s, _ -> s to emptyList() },
         val weeks: Int = 2,
-        val weight: (GameState) -> Int = { 2 }
+        val weight: (GameState) -> Int = { 2 },
+        /** An invitation: the event it asks the academy to, on a date a few weeks out. */
+        val invite: com.example.domain.model.EventType? = null
     )
 
     data class Open(val entry: InboxEntry, val item: Item, val cadet: Cadet?)
@@ -170,7 +175,7 @@ object Inbox {
             from = Sender.COMPANY,
             title = "A Company Dinner",
             pickCadet = ::commander,
-            body = { _, c -> c?.let { "${it.formalName}, commanding ${it.company.title} Company, asks for funds for a company dinner. ${it.company.nickname} morale has been flagging, he says." } ?: "A company commander asks for a company dinner." },
+            body = { _, c -> c?.let { "${it.formalName}, commanding ${it.company.title} Company, asks for funds for a company dinner. ${it.company.nickname}' morale has been flagging, he says." } ?: "A company commander asks for a company dinner." },
             options = listOf(
                 Option("Fund the dinner", "His company's morale +6", cost = 600) { s, c, _ ->
                     if (c == null) s to emptyList() else s.company(c.company) { it.mood(6.0) } to say(ReportTone.GOOD, "${c.company.title} Company dined together. Spirits rose.")
@@ -267,6 +272,16 @@ object Inbox {
             ),
             weight = { 1 }
         ),
+        // ---------- Invitations: accepting puts the event on the calendar ----------
+        invitation("invite_general", com.example.domain.model.EventType.GENERAL_VISIT, "A General Would Like to Visit",
+            "General Arlen Voss of Aegis Command would like to review the corps. A fine showing will be talked about across the service; a poor one too.",
+            lapse = { s, _ -> s.acad { prestige(-1) } to say(ReportTone.NEUTRAL, "General Voss's aides noted the academy never replied. Prestige −1.") }),
+        invitation("invite_city", com.example.domain.model.EventType.CITY_PARADE, "Founders' Day Parade",
+            "The city invites the Corps of Cadets to march at the head of its Founders' Day Parade."),
+        invitation("invite_kestrel", com.example.domain.model.EventType.KESTREL_EXCHANGE, "An Exchange with Kestrel",
+            "Kestrel Air Institute invites a delegation of Firsties for a week of joint exercises. The academy pays its own travel.", acceptCost = 600),
+        invitation("invite_gala", com.example.domain.model.EventType.CHARITY_GALA, "A Charity Gala",
+            "You are invited to a charity gala in the capital. The academy's friends will be there, and their chequebooks.", acceptHours = 1),
         // ---------- Families and cadets ----------
         Item(
             id = "parent_letter",
@@ -313,6 +328,20 @@ object Inbox {
         )
     )
 
+    private fun invitation(
+        id: String, type: com.example.domain.model.EventType, title: String, text: String,
+        acceptCost: Int = 0, acceptHours: Int = 0,
+        lapse: (GameState, Cadet?) -> Pair<GameState, List<ReportLine>> = { s, _ -> s to emptyList() }
+    ) = Item(
+        id = id, from = Sender.INVITATION, title = title, invite = type,
+        body = { _, _ -> text },
+        options = listOf(
+            Option("Accept", type.blurb, hours = acceptHours, cost = acceptCost, schedules = true) { s, _, _ -> s to emptyList() },
+            Option("Decline politely", "No change") { s, _, _ -> s to emptyList() }
+        ),
+        lapse = lapse, weeks = 1, weight = { 1 }
+    )
+
     fun byId(id: String) = all.firstOrNull { it.id == id }
 
     fun decode(e: InboxEntry, s: GameState): Open? {
@@ -337,7 +366,16 @@ object Inbox {
         if (!opt.available(s, o.cadet)) return AcademyActions.Outcome.Refused("That isn't open to you here.")
         if (opt.hours > s.academy.officeHours) return AcademyActions.Outcome.Refused("That needs ${opt.hours} office ${if (opt.hours == 1) "hour" else "hours"}; you have ${s.academy.officeHours} left this week.")
         if (opt.cost > s.academy.treasury) return AcademyActions.Outcome.Refused("The treasury can't cover ${opt.cost}.")
-        val paid = s.copy(academy = s.academy.copy(inbox = rest, officeHours = s.academy.officeHours - opt.hours, treasury = s.academy.treasury - opt.cost))
+        val invite = o.item.invite
+        if (opt.schedules && invite != null) {
+            if (e.arg <= s.academy.turn) return AcademyActions.Outcome.Refused("That date has passed.")
+            if (Calendar.bookingAt(s.academy, e.arg) != null) return AcademyActions.Outcome.Refused("Week ${Calendar.weekOf(s.academy, e.arg)} already has an event. Cancel it first.")
+        }
+        var paid = s.copy(academy = s.academy.copy(inbox = rest, officeHours = s.academy.officeHours - opt.hours, treasury = s.academy.treasury - opt.cost))
+        if (opt.schedules && invite != null) {
+            paid = paid.copy(academy = paid.academy.copy(calendar = paid.academy.calendar + com.example.domain.model.Booking(invite, e.arg, invited = true)))
+            return AcademyActions.Outcome.Ok(paid, "${invite.title} accepted for week ${Calendar.weekOf(s.academy, e.arg)}.")
+        }
         val rng = Random(s.academy.rngSeed xor (s.academy.turn.toLong() shl 20) xor e.key.hashCode().toLong())
         val (next, lines) = opt.apply(paid, o.cadet, rng)
         return AcademyActions.Outcome.Ok(next, lines.firstOrNull()?.text ?: "${o.item.title}: ${opt.label.lowercase()}.")
@@ -374,9 +412,10 @@ object Inbox {
             val item = pool.first { roll -= it.weight(s); roll < 0 }
             val cadet = item.pickCadet?.invoke(s, rng)
             if (item.pickCadet != null && cadet == null) return@repeat
+            val date = if (item.invite != null) Calendar.openWeek(s.academy, rng)?.let { Calendar.turnOf(s.academy, it) } ?: return@repeat else 0
             val key = if (cadet != null) "${item.id}:${cadet.id}" else item.id
             s = s.copy(academy = s.academy.copy(
-                inbox = s.academy.inbox + InboxEntry(key, s.academy.turn + item.weeks - 1),
+                inbox = s.academy.inbox + InboxEntry(key, s.academy.turn + item.weeks - 1, date),
                 // The discipline board can sit every week; other items wait their turn
                 recentInbox = if (item.id == "discipline") s.academy.recentInbox else (s.academy.recentInbox + item.id).takeLast(NO_REPEAT)
             ))

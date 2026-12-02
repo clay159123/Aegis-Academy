@@ -277,6 +277,12 @@ object AcademySimulationEngine {
             }
         }
 
+        // This week's calendar events
+        run {
+            val (s2, l) = Calendar.hold(GameState(academy, curriculum, cadets, alumni, input.uniform), start.turn, rng)
+            academy = s2.academy; cadets = s2.cadets; lines += l
+        }
+
         // Cadets who left Corps Staff this week (graduation, the year's stand-down, departures) rejoin a company
         run {
             val (settled, notes) = ChainOfCommand.settle(input, GameState(academy, curriculum, cadets, alumni, input.uniform))

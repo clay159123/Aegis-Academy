@@ -295,6 +295,8 @@ data class AcademyState(
     /** Open inbox items, and the kinds seen lately (so they don't repeat too soon). */
     val inbox: List<InboxEntry> = emptyList(),
     val recentInbox: List<String> = emptyList(),
+    /** Events booked or accepted for coming weeks. */
+    val calendar: List<Booking> = emptyList(),
     /** How many plebes entered each class, keyed by the year that class graduates. */
     val classSizes: Map<Int, Int> = emptyMap()
 ) {
@@ -312,7 +314,23 @@ data class AcademyState(
 }
 
 /** An item in the Superintendent's inbox: "id" or "id:cadetId", answerable through [expiresTurn]. */
-data class InboxEntry(val key: String, val expiresTurn: Int)
+data class InboxEntry(val key: String, val expiresTurn: Int, /** For an invitation, the turn it is for. */ val arg: Int = 0)
+
+/** Events on the term calendar. Some come only by invitation. */
+enum class EventType(val title: String, val blurb: String, val cost: Int, val invitationOnly: Boolean = false) {
+    FORMAL_BALL("Formal Ball", "Morale +6 · Prestige +2 · a little rest", 2500),
+    FAMILY_WEEKEND("Family Weekend", "Morale +5 (plebes +8) · steadies homesick cadets", 1200),
+    FIELD_EXERCISE("Field Exercise", "Tactics +1.5 (more with better field kit) · fitness +1 · fatigue +10", 2000),
+    ACADEMIC_SYMPOSIUM("Academic Symposium", "Upperclassmen academics +1.2 · Prestige +2", 1500),
+    REVIEW_PARADE("Review Parade", "Prestige by how smart the uniform is (−2 to +5) · Honor +1", 1000),
+    ALUMNI_WEEKEND("Alumni Weekend", "Gifts that grow with prestige and alumni · Prestige +1", 1500),
+    GENERAL_VISIT("A General's Visit", "Prestige −4 to +8 by the corps' discipline and uniform", 0, invitationOnly = true),
+    CITY_PARADE("Founders' Day Parade", "Prestige +3 · Honor +1 · fatigue +6", 0, invitationOnly = true),
+    KESTREL_EXCHANGE("Kestrel Exchange", "Firsties tactics and leadership +1 · Prestige +2", 600, invitationOnly = true),
+    CHARITY_GALA("Charity Gala", "Pledges of 3,000+ · Prestige +1", 0, invitationOnly = true)
+}
+
+data class Booking(val type: EventType, val turn: Int, val invited: Boolean)
 
 data class Alumnus(
     val id: String,

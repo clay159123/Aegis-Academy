@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
@@ -74,7 +75,9 @@ fun CommandScreen(
     onGrantTreasury: () -> Unit = {},
     onGrantPrestige: () -> Unit = {},
     onGrantHonor: () -> Unit = {},
-    onAnswerInbox: (Int, Int) -> Unit = { _, _ -> }
+    onAnswerInbox: (Int, Int) -> Unit = { _, _ -> },
+    onBookEvent: (com.example.domain.model.EventType, Int) -> Unit = { _, _ -> },
+    onCancelEvent: (Int) -> Unit = {}
 ) {
     val a = game.academy
     val extra = LocalAcademyColors.current
@@ -124,6 +127,7 @@ fun CommandScreen(
                 }
             }
             item { InboxCard(game, onAnswerInbox) }
+            item { CalendarCard(game, onBookEvent, onCancelEvent) }
             // Cadets you've already talked with this week drop off; the card goes once you've seen them all
             val waverers = com.example.domain.AttritionRules.wavering(game).count { it.counseledTurn != a.turn }
             if (waverers > 0) item {
@@ -397,6 +401,7 @@ private fun InboxCard(game: GameState, onAnswer: (Int, Int) -> Unit) {
             }
             Text(o.item.title, style = MaterialTheme.typography.titleMedium)
             Text(o.item.body(game, o.cadet), style = MaterialTheme.typography.bodyMedium)
+            if (o.item.invite != null) Text("For week ${com.example.domain.Calendar.weekOf(a, o.entry.arg)} of this term.", style = MaterialTheme.typography.labelMedium, color = extra.brass)
             Spacer(Modifier.height(6.dp))
             o.item.options.forEachIndexed { i, opt ->
                 if (!opt.available(game, o.cadet)) return@forEachIndexed
@@ -413,5 +418,68 @@ private fun InboxCard(game: GameState, onAnswer: (Int, Int) -> Unit) {
                 }
             }
         }
+    }
+}
+
+
+/** The term calendar: fixed milestones, booked events and accepted invitations, week by week. */
+@Composable
+private fun CalendarCard(game: GameState, onBook: (com.example.domain.model.EventType, Int) -> Unit, onCancel: (Int) -> Unit) {
+    val a = game.academy
+    val extra = LocalAcademyColors.current
+    var collapsed by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    var booking by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Int?>(null) }
+    val own = com.example.domain.Calendar.ownThisTerm(a).size
+    StoneCard(title = "${a.semester.label} Calendar", trailing = { Pill("$own of ${com.example.domain.Calendar.BOOKINGS_PER_TERM} booked", extra.brass) },
+        collapsed = collapsed, onToggle = { collapsed = !collapsed }) {
+        Text("Book up to ${com.example.domain.Calendar.BOOKINGS_PER_TERM} events a term. Invitations arrive in the inbox and don't count toward the limit. Events are paid when booked.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(4.dp))
+        (a.week..AcademyState.WEEKS_PER_SEMESTER).forEach { w ->
+            val turn = com.example.domain.Calendar.turnOf(a, w)
+            val b = com.example.domain.Calendar.bookingAt(a, turn)
+            val fixed = com.example.domain.Calendar.milestone(w)
+            Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Wk ${w.toString().padStart(2)}", style = MonoStyle, color = if (w == a.week) extra.brass else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(56.dp))
+                Column(Modifier.weight(1f)) {
+                    when {
+                        b != null -> {
+                            Text(b.type.title, style = MaterialTheme.typography.titleSmall)
+                            Text((if (b.invited) "Invitation accepted · " else "") + b.type.blurb, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        fixed != null -> Text(fixed, style = MaterialTheme.typography.bodyMedium, color = extra.brass)
+                        else -> Text(if (w == a.week) "This week" else "Open", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                when {
+                    b != null && w > a.week -> TextButton(onClick = { onCancel(turn) }) { Text("Cancel") }
+                    b == null && fixed == null && w > a.week && own < com.example.domain.Calendar.BOOKINGS_PER_TERM -> TextButton(onClick = { booking = w }) { Text("Book") }
+                }
+            }
+        }
+    }
+    booking?.let { w ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { booking = null },
+            title = { Text("Week $w") },
+            text = {
+                com.example.ui.components.KeepBarsHidden()
+                LazyColumn(Modifier.heightIn(max = 460.dp)) {
+                    items(com.example.domain.model.EventType.entries.filter { !it.invitationOnly }) { t ->
+                        val why = com.example.domain.Calendar.blocker(a, t, w)
+                        OutlinedButton(onClick = { onBook(t, w); booking = null }, enabled = why == null, modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                            Column(Modifier.fillMaxWidth()) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(t.title, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                                    Text("−${money(t.cost)}", style = MonoStyle)
+                                }
+                                Text(why ?: t.blurb, style = MaterialTheme.typography.bodySmall, color = if (why != null) extra.warning else MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { booking = null }) { Text("Close") } }
+        )
     }
 }
