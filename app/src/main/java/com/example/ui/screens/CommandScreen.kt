@@ -126,8 +126,6 @@ fun CommandScreen(
                     }
                 }
             }
-            item { InboxCard(game, onAnswerInbox) }
-            item { CalendarCard(game, onBookEvent, onCancelEvent) }
             // Cadets you've already talked with this week drop off; the card goes once you've seen them all
             val waverers = com.example.domain.AttritionRules.wavering(game).count { it.counseledTurn != a.turn }
             if (waverers > 0) item {
@@ -175,6 +173,9 @@ fun CommandScreen(
                     TextButton(onClick = onOpenCorps) { Text("Appoint leaders") }
                 }
             }
+            // Things that need doing come first; the inbox and calendar follow
+            item { InboxCard(game, onAnswerInbox) }
+            item { CalendarCard(game, onBookEvent, onCancelEvent) }
             item { LedgerCard(game) }
             item {
                 StoneCard(title = "Briefings") {
@@ -401,11 +402,14 @@ private fun InboxCard(game: GameState, onAnswer: (Int, Int) -> Unit) {
             }
             Text(o.item.title, style = MaterialTheme.typography.titleMedium)
             Text(o.item.body(game, o.cadet), style = MaterialTheme.typography.bodyMedium)
+            val clash = if (o.item.invite != null) com.example.domain.Calendar.bookingAt(a, o.entry.arg) else null
             if (o.item.invite != null) Text("For week ${com.example.domain.Calendar.weekOf(a, o.entry.arg)} of this term.", style = MaterialTheme.typography.labelMedium, color = extra.brass)
+            if (clash != null) Text("Week ${com.example.domain.Calendar.weekOf(a, o.entry.arg)} already has ${clash.type.title}. Cancel it on the calendar to accept this.",
+                style = MaterialTheme.typography.bodySmall, color = extra.warning)
             Spacer(Modifier.height(6.dp))
             o.item.options.forEachIndexed { i, opt ->
                 if (!opt.available(game, o.cadet)) return@forEachIndexed
-                val enabled = opt.hours <= a.officeHours && opt.cost <= a.treasury
+                val enabled = opt.hours <= a.officeHours && opt.cost <= a.treasury && !(opt.schedules && clash != null)
                 OutlinedButton(onClick = { onAnswer(index, i) }, enabled = enabled, modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp).heightIn(min = 48.dp)) {
                     Column(Modifier.fillMaxWidth()) {
                         Row(verticalAlignment = Alignment.CenterVertically) {

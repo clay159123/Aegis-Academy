@@ -57,7 +57,9 @@ object Inbox {
         val weeks: Int = 2,
         val weight: (GameState) -> Int = { 2 },
         /** An invitation: the event it asks the academy to, on a date a few weeks out. */
-        val invite: com.example.domain.model.EventType? = null
+        val invite: com.example.domain.model.EventType? = null,
+        /** Tied to a time of year or a condition (finals, an exhausted corps, an offender): likely when it applies. */
+        val timely: Boolean = false
     )
 
     data class Open(val entry: InboxEntry, val item: Item, val cadet: Cadet?)
@@ -128,7 +130,8 @@ object Inbox {
             ),
             lapse = { s, c -> s.one(c) { it.plus(Attribute.DISCIPLINE, 2.0).mood(-3.0) } to say(ReportTone.NEUTRAL, "The Commandant gave ${c?.formalName ?: "the cadet"} extra duty in your absence.") },
             weeks = 1,
-            weight = { 5 }
+            weight = { 5 },
+            timely = true
         ),
         // ---------- The Dean ----------
         Item(
@@ -136,6 +139,7 @@ object Inbox {
             from = Sender.DEAN,
             title = "Extra Exam Preparation",
             eligible = { s -> s.academy.week in 8..10 },
+            timely = true,
             body = { _, _ -> "The Dean proposes evening review sessions in the weeks before finals. The faculty are willing; the cadets will be tired." },
             options = listOf(
                 Option("Approve the sessions", "Academics +1.2 for all · fatigue +6") { s, _, _ ->
@@ -220,6 +224,7 @@ object Inbox {
             from = Sender.TAC,
             title = "The Corps Is Worn Out",
             eligible = { s -> s.cadets.isNotEmpty() && s.cadets.sumOf { it.fatigue } / s.cadets.size > 45 },
+            timely = true,
             body = { s, _ -> "The tactical officers report the corps is running on fumes: average fatigue ${(s.cadets.sumOf { it.fatigue } / s.cadets.size).toInt()}. They recommend a rest day." },
             options = listOf(
                 Option("Grant a rest day", "Fatigue −12 for all · academics −0.4") { s, _, _ ->
@@ -396,17 +401,24 @@ object Inbox {
             val (n, l) = o.item.lapse(s, o.cadet)
             s = n; lines += l
         }
-        s = arrive(s, rng, 2 + rng.nextInt(2))
+        // Something timely (finals approaching, an exhausted corps, an offender) is likely to land when it applies
+        val openIds = s.academy.inbox.map { it.key.substringBefore(":") }.toSet()
+        if (rng.nextInt(100) < TIMELY_PCT && all.any { it.timely && it.id !in openIds && it.eligible(s) }) s = arrive(s, rng, 1, timelyOnly = true)
+        // Otherwise the mail is irregular: some weeks quiet, most bring one item, a few bring more
+        val roll = rng.nextInt(100)
+        s = arrive(s, rng, when { roll < 30 -> 0; roll < 70 -> 1; roll < 92 -> 2; else -> 3 })
         return s to lines
     }
 
     /** Up to [count] new items, by weight, none repeating an open or recent one. */
-    fun arrive(s0: GameState, rng: Random, count: Int): GameState {
+    const val TIMELY_PCT = 60
+
+    fun arrive(s0: GameState, rng: Random, count: Int, timelyOnly: Boolean = false): GameState {
         var s = s0
         repeat(count) {
             if (s.academy.inbox.size >= MAX_OPEN) return s
             val openIds = s.academy.inbox.map { it.key.substringBefore(":") }.toSet()
-            val pool = all.filter { it.id !in openIds && it.id !in s.academy.recentInbox && it.eligible(s) }
+            val pool = all.filter { it.id !in openIds && (timelyOnly || it.id !in s.academy.recentInbox) && it.eligible(s) && (!timelyOnly || it.timely) }
             if (pool.isEmpty()) return s
             var roll = rng.nextInt(pool.sumOf { it.weight(s) }.coerceAtLeast(1))
             val item = pool.first { roll -= it.weight(s); roll < 0 }

@@ -13,11 +13,11 @@ object UniformCodec {
     private inline fun <reified E : Enum<E>> e(v: String?, d: E): E = enumValues<E>().firstOrNull { it.name == v } ?: d
 
     fun encode(u: UniformConfig): String = buildList {
-        add("field=${u.fieldPattern.name}"); add("cover=${u.fieldCover.name}"); add("mark=${u.specialtyMark.name}"); add("cmd=${u.commanderMark.name}")
+        add("field=${u.fieldPattern.name}"); add("cover=${u.fieldCover.name}"); add("cmd=${u.commanderMark.name}")
         RankGroup.entries.forEach { g ->
             val d = u.dress(g); val r = d.regalia
             add("group.${g.name}=" + listOf(d.coat.name, d.trim.name, d.buttons.name, d.trousers.name, d.headgear.name, d.belts.name,
-                r.plume.name, r.sash.name, r.sabre.toString(), r.insignia.name).joinToString(","))
+                r.plume.name, r.sash.name, r.sabre.toString(), r.insignia.name, d.specialtyMark.name).joinToString(","))
         }
     }.joinToString(";")
 
@@ -26,7 +26,7 @@ object UniformCodec {
         val d = UniformConfig()
         return UniformConfig(
             fieldPattern = e(m["field"], d.fieldPattern), fieldCover = e(m["cover"], d.fieldCover),
-            specialtyMark = e(m["mark"], d.specialtyMark), commanderMark = e(m["cmd"], d.commanderMark),
+            commanderMark = e(m["cmd"], d.commanderMark),
             groups = RankGroup.entries.associateWith { g ->
                 val def = d.dress(g)
                 val p = m["group.${g.name}"]?.split(",") ?: return@associateWith def
@@ -36,7 +36,8 @@ object UniformCodec {
                     regalia = RankRegalia(
                         plume = e(p.getOrNull(6), def.regalia.plume), sash = e(p.getOrNull(7), def.regalia.sash),
                         sabre = p.getOrNull(8)?.toBooleanStrictOrNull() ?: def.regalia.sabre, insignia = e(p.getOrNull(9), def.regalia.insignia)
-                    )
+                    ),
+                    specialtyMark = e(p.getOrNull(10), def.specialtyMark)
                 )
             }
         )

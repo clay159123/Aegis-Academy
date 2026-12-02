@@ -43,7 +43,10 @@ object UniformRules {
 
     fun regaliaCost(r: RankRegalia): Int = r.plume.cost + r.sash.cost + r.insignia.cost + if (r.sabre) SABRE_COST else 0
 
-    fun dressCost(d: Dress): Int = d.pieces.sumOf { it.cost } + regaliaCost(d.regalia)
+    /** A group's regalia as worn: a peaked cap takes no plume, so none is paid for or counted. */
+    fun worn(d: Dress): RankRegalia = if (d.headgear == Headgear.PEAKED_CAP) d.regalia.copy(plume = Plume.NONE) else d.regalia
+
+    fun dressCost(d: Dress): Int = d.pieces.sumOf { it.cost } + regaliaCost(worn(d))
 
     fun costPerCadet(u: UniformConfig, rank: CadetRank): Int = dressCost(u.dress(rank)) + u.fieldOptions.sumOf { it.cost }
 
@@ -64,7 +67,7 @@ object UniformRules {
     fun qmTierFor(o: UniformOption): Int = when (o) {
         CoatColor.GRANITE, TrimColor.CRIMSON, ButtonStyle.AEGIS_CREST, Trousers.GRAY_CRIMSON_STRIPE,
         Headgear.PEAKED_CAP, FieldPattern.ARID, FieldCover.BOONIE -> 2
-        CoatColor.MIDNIGHT, TrimColor.BRASS, ButtonStyle.SILVER, Trousers.WHITE,
+        CoatColor.CADET_GRAY, TrimColor.BRASS, Trousers.WHITE,
         Headgear.SHAKO, FieldPattern.AEGIS_DIGITAL, FieldCover.HELMET -> 3
         Plume.BRASS, Sash.BRASS -> 4
         else -> 1
@@ -91,11 +94,11 @@ object UniformRules {
 
     // ---------- Smartness ----------
 
-    /** Smartness points of a dress's six pieces: from 59 for the plainest to 91 for the finest. */
+    /** Smartness points of a dress's six pieces: from 59 for the plainest to 88 for the finest. */
     fun dressPoints(d: Dress): Int = d.pieces.sumOf { it.smart }
 
     const val SMART_FLOOR = 40
-    const val SMART_SPAN = 51
+    const val SMART_SPAN = 48
 
     /** How smart one group's dress is, 0..70. */
     fun smartness(d: Dress): Double = ((dressPoints(d) - SMART_FLOOR) / SMART_SPAN.toDouble() * 70.0).coerceIn(0.0, 70.0)
@@ -115,7 +118,7 @@ object UniformRules {
             (if (r.insignia != InsigniaColor.BLACK) 1 else 0)
 
     /** How fine a group's whole uniform is: its regalia, plus up to 4 more for finer pieces than the plainest. */
-    fun finery(d: Dress): Double = distinction(d.regalia) + ((dressPoints(d) - 59) / 8.0).coerceIn(0.0, 4.0)
+    fun finery(d: Dress): Double = distinction(worn(d)) + ((dressPoints(d) - 59) / 8.0).coerceIn(0.0, 4.0)
 
     /** Groups whose uniform is finer than the group directly above them, as (lower, higher) pairs. */
     fun outranked(u: UniformConfig): List<Pair<RankGroup, RankGroup>> =
@@ -133,7 +136,7 @@ object UniformRules {
     fun hierarchyParts(u: UniformConfig): Hierarchy {
         val officers = RankGroup.entries.filter { it.isOfficer }
         val ncos = RankGroup.entries.filter { !it.isOfficer }
-        val marked = officers.map { distinction(u.regalia(it)) }.average()
+        val marked = officers.map { distinction(worn(u.dress(it))) }.average()
         val apart = officers.map { finery(u.dress(it)) }.average() - ncos.map { finery(u.dress(it)) }.average()
         return Hierarchy(if (outranked(u).isEmpty()) 10.0 else 0.0, (marked * 2.5).coerceAtMost(10.0), (apart / 3.0 * 10.0).coerceIn(0.0, 10.0))
     }

@@ -22,7 +22,10 @@ object SpecialtyRules {
     const val ENROLL_DECLARED_PCT = 25
 
     /** Weekly chance an undeclared cadet declares, by class year. */
-    private fun declareChance(y: ClassYear) = when (y) { ClassYear.PLEBE -> 0.02; ClassYear.YEARLING -> 0.06; else -> 0.1 }
+    /** Declaration Day: the week each term when cadets declare their specialties, all at once. */
+    const val DECLARATION_WEEK = 3
+
+    private fun declareChance(y: ClassYear) = when (y) { ClassYear.PLEBE -> 0.2; ClassYear.YEARLING -> 0.5; else -> 0.75 }
 
     /** What a cadet asks for: usually his best fit, sometimes a specialty he simply wants. */
     fun preference(c: Cadet, rng: Random): Specialty =
@@ -30,7 +33,7 @@ object SpecialtyRules {
 
     fun growthBoost(c: Cadet, a: Attribute): Double = if (c.specialty?.keyAttributes?.contains(a) == true) GROWTH_BOOST else 1.0
 
-    /** Weekly declarations. */
+    /** Declaration Day: undeclared cadets who are ready declare together, once a term. */
     fun declare(cadets: List<Cadet>, rng: Random): Pair<List<Cadet>, List<ReportLine>> {
         var n = 0
         val out = cadets.map { c ->
@@ -38,7 +41,8 @@ object SpecialtyRules {
                 n++; c.copy(declared = preference(c, rng))
             } else c
         }
-        val lines = if (n == 0) emptyList() else listOf(ReportLine(ReportTone.NEUTRAL, "$n ${if (n == 1) "cadet has" else "cadets have"} declared a specialty and await your approval."))
+        val lines = if (n == 0) listOf(ReportLine(ReportTone.NEUTRAL, "Declaration Day: no new specialty declarations this term."))
+            else listOf(ReportLine(ReportTone.WARN, "Declaration Day: $n ${if (n == 1) "cadet has" else "cadets have"} declared a specialty and await your approval."))
         return out to lines
     }
 

@@ -46,7 +46,7 @@ object Dilemmas {
     private fun Cadet.tired(d: Double) = copy(fatigue = (fatigue + d).coerceIn(0.0, 100.0))
     private fun line(tone: ReportTone, text: String) = listOf(ReportLine(tone, text))
 
-    val all: List<Dilemma> get() = base + rivalries
+    val all: List<Dilemma> get() = base + rivalries + more
 
     private val base: List<Dilemma> = listOf(
         Dilemma(
@@ -233,6 +233,142 @@ object Dilemmas {
     }
 
     /** Rivalries between the companies. They share the normal dilemma odds, so each is rare. */
+    /** More desk matters: conduct, money, outside pressure, and a few tied to the time of year. */
+    private val more: List<Dilemma> = listOf(
+        Dilemma(
+            id = "cheating_ring",
+            title = "A Cheating Ring",
+            eligible = { s -> s.academy.week in 9..12 && s.cadets.any { it.classYear == ClassYear.YEARLING } },
+            pickCadet = { s, r -> s.cadets.filter { it.classYear == ClassYear.YEARLING }.randomOrNull(r) },
+            body = { _, c -> "With finals near, the honor committee has found copies of an exam circulating among Yearlings. ${c?.formalName ?: "One cadet"} is named as the source." },
+            choices = listOf(
+                Choice("Full honor board", "Honor +5 · Yearling morale −4 · the source: 10 demerits") { s, id ->
+                    s.academy { honor(5.0) }.cadets({ it.classYear == ClassYear.YEARLING }) { it.mood(-4.0) }.cadets({ it.id == id }) { it.copy(demerits = it.demerits + 10) } to
+                        line(ReportTone.GOOD, "The honor board sat for three days. The code held.")
+                },
+                Choice("Reissue the exam quietly", "Honor −3 · Treasury −500", cost = 500) { s, _ ->
+                    s.academy { honor(-3.0).money(-500) } to line(ReportTone.WARN, "A new exam was printed. The corps knows why.")
+                }
+            )
+        ),
+        Dilemma(
+            id = "late_from_leave",
+            title = "Late from Leave",
+            eligible = { s -> s.academy.week in 1..3 },
+            pickCadet = { s, r -> s.cadets.randomOrNull(r) },
+            body = { _, c -> "${c?.formalName ?: "A cadet"} returned from leave two days late. He says the trains were snowed in; the TAC officer doubts it." },
+            choices = listOf(
+                Choice("By the book", "His demerits +6 · Honor +1") { s, id ->
+                    s.academy { honor(1.0) }.cadets({ it.id == id }) { it.copy(demerits = it.demerits + 6) } to line(ReportTone.NEUTRAL, "He walked his tours.")
+                },
+                Choice("Take him at his word", "His morale +4 · Honor −1") { s, id ->
+                    s.academy { honor(-1.0) }.cadets({ it.id == id }) { it.mood(4.0) } to line(ReportTone.NEUTRAL, "The matter was dropped.")
+                }
+            )
+        ),
+        Dilemma(
+            id = "donors_son",
+            title = "The Donor's Son",
+            eligible = { s -> s.cadets.any { it.academics < 40 } },
+            pickCadet = { s, r -> s.cadets.filter { it.academics < 40 }.randomOrNull(r) },
+            body = { _, c -> "A wealthy patron, father of ${c?.fullName ?: "a struggling cadet"}, offers a generous gift and asks that his son's grades be \"reviewed sympathetically.\"" },
+            choices = listOf(
+                Choice("Decline the gift", "Honor +3") { s, _ -> s.academy { honor(3.0) } to line(ReportTone.GOOD, "The gift was declined. Word got around, and the corps approved.") },
+                Choice("Arrange proper tutoring", "Treasury −600 · his academics +6", cost = 600) { s, id ->
+                    s.academy { money(-600) }.cadets({ it.id == id }) { it.withAttr(com.example.domain.model.Attribute.ACADEMICS, it.academics + 6) } to
+                        line(ReportTone.GOOD, "Tutors were found. The father was told his son would earn his grades.")
+                },
+                Choice("Accept, and look the other way", "Treasury +5,000 · Honor −6") { s, _ ->
+                    s.academy { money(5000).honor(-6.0) } to line(ReportTone.BAD, "The gift was accepted. The faculty noticed.")
+                }
+            )
+        ),
+        Dilemma(
+            id = "training_injury",
+            title = "A Training Accident",
+            pickCadet = { s, r -> s.cadets.filter { it.classYear != ClassYear.FIRSTIE }.randomOrNull(r) },
+            body = { _, c -> "${c?.formalName ?: "A cadet"} was hurt in a rappelling exercise when a rope was rigged wrong. He'll recover. The instructors want it handled quietly." },
+            choices = listOf(
+                Choice("Full safety review", "Honor +2 · Treasury −800 · tactics −0.5 for all", cost = 800) { s, _ ->
+                    s.academy { honor(2.0).money(-800) }.cadets({ true }) { it.withAttr(com.example.domain.model.Attribute.TACTICS, it.tactics - 0.5) } to
+                        line(ReportTone.GOOD, "Training paused for a safety review. New procedures were posted.")
+                },
+                Choice("Handle it quietly", "Honor −3 · his morale −8") { s, id ->
+                    s.academy { honor(-3.0) }.cadets({ it.id == id }) { it.mood(-8.0) } to line(ReportTone.WARN, "The accident was logged and forgotten. Not by him.")
+                }
+            )
+        ),
+        Dilemma(
+            id = "kestrel_drill_challenge",
+            title = "Kestrel's Drill Challenge",
+            body = { _, _ -> "Kestrel Air Institute challenges the corps to a precision drill competition on neutral ground. Losing in public would sting." },
+            choices = listOf(
+                Choice("Accept the challenge", "Win or lose on the corps' discipline · Treasury −1,000", cost = 1000) { s, _ ->
+                    val disc = if (s.cadets.isEmpty()) 0.0 else s.cadets.sumOf { it.discipline } / s.cadets.size
+                    if (disc >= 50) s.academy { money(-1000).prestige(6) }.cadets({ true }) { it.mood(4.0) } to line(ReportTone.GOOD, "The corps out-drilled Kestrel. Prestige +6.")
+                    else s.academy { money(-1000).prestige(-3) }.cadets({ true }) { it.mood(-3.0) } to line(ReportTone.WARN, "Kestrel took the trophy home. Prestige −3.")
+                },
+                Choice("Decline", "Prestige −1") { s, _ -> s.academy { prestige(-1) } to line(ReportTone.NEUTRAL, "The challenge was declined. Kestrel's paper had fun with it.") }
+            )
+        ),
+        Dilemma(
+            id = "chapel_hour",
+            title = "The Chaplain's Request",
+            body = { _, _ -> "The chaplain asks for an hour each week set aside for chapel and quiet reflection, taken from evening study." },
+            choices = listOf(
+                Choice("Grant the hour", "Morale +3 for all · academics −0.5") { s, _ ->
+                    s.cadets({ true }) { it.mood(3.0).withAttr(com.example.domain.model.Attribute.ACADEMICS, it.academics - 0.5) } to line(ReportTone.GOOD, "Chapel hour began. The barracks are calmer for it.")
+                },
+                Choice("Keep study hours intact", "No change") { s, _ -> s to line(ReportTone.NEUTRAL, "Study hours stay as they are.") }
+            )
+        ),
+        Dilemma(
+            id = "winter_flu",
+            title = "Influenza in the Barracks",
+            eligible = { s -> s.academy.semester == com.example.domain.model.Semester.SPRING && s.academy.week <= 6 },
+            body = { _, _ -> "The infirmary reports a flu spreading through the barracks. The surgeon recommends confining the sick and suspending drill for a week." },
+            choices = listOf(
+                Choice("Suspend drill", "Fatigue −8 for all · discipline −1") { s, _ ->
+                    s.cadets({ true }) { it.tired(-8.0).withAttr(com.example.domain.model.Attribute.DISCIPLINE, it.discipline - 1.0) } to line(ReportTone.GOOD, "Drill was suspended. The flu burned out in days.")
+                },
+                Choice("Carry on", "Fatigue +8 · morale −4 for all") { s, _ ->
+                    s.cadets({ true }) { it.tired(8.0).mood(-4.0) } to line(ReportTone.WARN, "The corps drilled through the flu. Half of it coughed through finals prep.")
+                }
+            )
+        ),
+        Dilemma(
+            id = "senior_privileges",
+            title = "Firstie Privileges",
+            eligible = { s -> s.academy.semester == com.example.domain.model.Semester.SPRING && s.academy.week >= 7 },
+            body = { _, _ -> "The Firsties petition for the traditional senior privileges in their final weeks: weekend passes and a later curfew." },
+            choices = listOf(
+                Choice("Grant them", "Firstie morale +8 · discipline −2 for Firsties") { s, _ ->
+                    s.cadets({ it.classYear == ClassYear.FIRSTIE }) { it.mood(8.0).withAttr(com.example.domain.model.Attribute.DISCIPLINE, it.discipline - 2.0) } to
+                        line(ReportTone.GOOD, "The Firsties have their privileges. The underclassmen count the days until theirs.")
+                },
+                Choice("Standards until the last day", "Firstie morale −5 · Honor +1") { s, _ ->
+                    s.academy { honor(1.0) }.cadets({ it.classYear == ClassYear.FIRSTIE }) { it.mood(-5.0) } to line(ReportTone.NEUTRAL, "The petition was denied.")
+                }
+            )
+        ),
+        Dilemma(
+            id = "plebe_parents_visit",
+            title = "Parents at the Gate",
+            eligible = { s -> s.academy.semester == com.example.domain.model.Semester.FALL && s.academy.week <= 4 },
+            body = { _, _ -> "Parents of homesick plebes keep turning up at the gate, asking to see their sons during the first weeks." },
+            choices = listOf(
+                Choice("Allow short visits", "Plebe morale +6 · plebe discipline −1") { s, _ ->
+                    s.cadets({ it.classYear == ClassYear.PLEBE }) { it.mood(6.0).withAttr(com.example.domain.model.Attribute.DISCIPLINE, it.discipline - 1.0) } to
+                        line(ReportTone.GOOD, "Short visits were allowed on Sunday afternoons.")
+                },
+                Choice("No visits until Family Weekend", "Plebe morale −4 · plebe discipline +1") { s, _ ->
+                    s.cadets({ it.classYear == ClassYear.PLEBE }) { it.mood(-4.0).withAttr(com.example.domain.model.Attribute.DISCIPLINE, it.discipline + 1.0) } to
+                        line(ReportTone.NEUTRAL, "The gate stayed closed.")
+                }
+            )
+        )
+    )
+
     private val rivalries: List<Dilemma> = listOf(
         Dilemma(
             id = "stolen_guidon",

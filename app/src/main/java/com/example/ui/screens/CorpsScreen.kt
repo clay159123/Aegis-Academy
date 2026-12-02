@@ -189,7 +189,7 @@ fun CorpsScreen(
                     }
                 }
                 if (staff.isNotEmpty()) Text("Corps Staff: ${staff.mapNotNull { game.cadet(it)?.lastName }.joinToString(", ")}. They serve apart from the companies and rejoin one when they leave the staff.",
-                    style = MaterialTheme.typography.bodySmall, color = extra.brass, modifier = Modifier.padding(bottom = 4.dp))
+                    style = MaterialTheme.typography.bodySmall, color = extra.brass, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp))
                 Text("Intramural points come from each term's inspection, Field Day, exams and conduct. The year's leader is Honor Company. Tap a company for its photo.",
                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -268,7 +268,21 @@ private fun DossierDialog(game: GameState, c: Cadet, billet: Billet?, onMentor: 
     val mentoredNow = c.lastMentoredTurn == game.academy.turn
     val canMentor = game.academy.officeHours > 0 && !mentoredNow
     var mode by remember { mutableStateOf(UniformMode.PARADE) }
+    var full by remember { mutableStateOf(false) }
     val look = CadetLook.of(game, c, mode)
+    if (full) {
+        // Full-size view: tap anywhere to close
+        androidx.compose.ui.window.Dialog(onDismissRequest = { full = false }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+            com.example.ui.components.KeepBarsHidden()
+            androidx.compose.material3.Surface(Modifier.fillMaxWidth().clickable { full = false }, color = MaterialTheme.colorScheme.background) {
+                Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    CadetFigure(c, look, 520.dp)
+                    Text("${look.rank.title} ${c.fullName}", style = MaterialTheme.typography.titleMedium)
+                    Text("Tap to close", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
@@ -277,7 +291,8 @@ private fun DossierDialog(game: GameState, c: Cadet, billet: Billet?, onMentor: 
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        CadetFigure(c, look, 150.dp)
+                        CadetFigure(c, look, 150.dp, Modifier.clickable { full = true })
+                        Text("Tap to enlarge", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         TextButton(onClick = { mode = if (mode == UniformMode.PARADE) UniformMode.FIELD else UniformMode.PARADE }) {
                             Text(if (mode == UniformMode.PARADE) "Show field" else "Show parade", style = MaterialTheme.typography.labelSmall)
                         }
@@ -552,7 +567,8 @@ private fun LeadershipDesk(game: GameState, onSettle: (Int, com.example.domain.m
 private fun WaveringDesk(game: GameState, onTalk: (String) -> Unit, onLighten: (String) -> Unit, onGrant: (String) -> Unit) {
     val extra = LocalAcademyColors.current
     val list = com.example.domain.AttritionRules.wavering(game)
-    StoneCard(title = "Wavering Cadets", trailing = { Pill("${list.size}", extra.negative) }) {
+    val toSee = list.count { it.counseledTurn != game.academy.turn }
+    StoneCard(title = "Wavering Cadets", trailing = { Pill(if (toSee > 0) "$toSee to see" else "Seen this week", if (toSee > 0) extra.negative else extra.brass) }) {
         Text("These cadets are thinking of leaving. Each week one may resign, or steady on his own. Step in while you can.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         list.forEach { c ->

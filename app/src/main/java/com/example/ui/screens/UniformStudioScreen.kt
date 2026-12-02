@@ -188,14 +188,15 @@ fun UniformStudioScreen(game: GameState, contentPadding: PaddingValues, onChange
                 fun set(n: RankRegalia) = onChange(u.withRegalia(selected, n))
                 StoneCard(title = "Regalia · ${selected.short}", collapsed = !regaliaOpen, onToggle = { regaliaOpen = !regaliaOpen }) {
                     selected.ranks.forEach { r -> Text(rankNote(r), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    Text("Distinction for the chain of command: plume +1, sash +2, sabre +1, colored insignia +1. This group: ${UniformRules.distinction(g)}.",
+                    Text("Distinction for the chain of command: plume +1, sash +2, sabre +1, colored insignia +1. This group: ${UniformRules.distinction(UniformRules.worn(d))}.",
                         style = MaterialTheme.typography.bodySmall, color = extra.brass, modifier = Modifier.padding(top = 4.dp))
                     Spacer(Modifier.height(6.dp))
                     if (selected == RankGroup.CORPS_STAFF) {
                         OptionGroup("Corps Commander's mark", com.example.domain.model.CommanderMark.entries, u.commanderMark, qm, heritage) { onChange(u.copy(commanderMark = it)) }
                         Text("Worn by the First Captain alone, on top of the Corps Staff regalia.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    OptionGroup("Plume (shako and kepi)", Plume.entries, g.plume, qm, heritage, { if (it == Plume.NONE) null else "+1" }) { set(g.copy(plume = it)) }
+                    if (d.headgear == Headgear.PEAKED_CAP) Text("Plume: a peaked cap takes no plume.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+                    else OptionGroup("Plume", Plume.entries, g.plume, qm, heritage, { if (it == Plume.NONE) null else "+1" }) { set(g.copy(plume = it)) }
                     OptionGroup("Sash", Sash.entries, g.sash, qm, heritage, { if (it == Sash.NONE) null else "+2" }) { set(g.copy(sash = it)) }
                     // Officers show rank with gold cuff braid; chevron color matters for the NCO groups
                     OptionGroup(if (selected.isOfficer) "Insignia color (cuff braid stays gold)" else "Chevrons", InsigniaColor.entries, g.insignia, qm, heritage,
@@ -212,9 +213,9 @@ fun UniformStudioScreen(game: GameState, contentPadding: PaddingValues, onChange
                 }
             }
             item {
-                StoneCard(title = "Specialty Markings", collapsed = !markingsOpen, onToggle = { markingsOpen = !markingsOpen }) {
-                    Text("Academy-wide: how each cadet's specialty shows on parade. Undeclared cadets wear plain brass.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    OptionGroup("Style", com.example.domain.model.SpecialtyMark.entries, u.specialtyMark, qm, heritage) { onChange(u.copy(specialtyMark = it)) }
+                StoneCard(title = "Specialty Markings · ${selected.short}", collapsed = !markingsOpen, onToggle = { markingsOpen = !markingsOpen }) {
+                    Text("How a cadet's specialty shows on this group's parade uniform. Undeclared cadets wear plain brass.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OptionGroup("Style", com.example.domain.model.SpecialtyMark.entries, d.specialtyMark, qm, heritage) { setDress(d.copy(specialtyMark = it)) }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                         com.example.domain.model.Specialty.entries.forEach { sp -> Pill(sp.title, specialtyInk(sp)) }
                     }

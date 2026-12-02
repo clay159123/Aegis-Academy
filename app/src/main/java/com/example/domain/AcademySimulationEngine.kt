@@ -222,9 +222,17 @@ object AcademySimulationEngine {
             academy = academy.copy(billets = academy.billets.filterValues { it !in gone })
         }
 
-        val declared = SpecialtyRules.declare(cadets, rng)
-        cadets = declared.first
-        lines += declared.second
+        // Declaration Day: specialties are declared all at once, early each term
+
+        if (start.week == SpecialtyRules.DECLARATION_WEEK) {
+
+            val declared = SpecialtyRules.declare(cadets, rng)
+
+            cadets = declared.first
+
+            lines += declared.second
+
+        }
 
         // 4) Honor
         val avgDiscipline = cadets.averageOf { it.discipline }

@@ -133,7 +133,7 @@ fun AcademyApp(vm: AcademyViewModel) {
                                 Icon(t.icon, contentDescription = if (n > 0) "${t.title}, $n waiting" else null)
                             }
                         },
-                        label = { Text(t.title) },
+                        label = { Text(t.title, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false) },
                         colors = NavigationBarItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.primaryContainer)
                     )
                 }

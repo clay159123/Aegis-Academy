@@ -14,7 +14,7 @@ class InboxTest {
         assertTrue(StarterAcademy.create(3).academy.inbox.size >= 1)
     }
 
-    @Test fun `two or three items arrive a week and never more than five are open`() {
+    @Test fun `items arrive irregularly and never more than five are open`() {
         var s = newAcademy(8)
         var arrivals = 0
         repeat(24) {
@@ -24,7 +24,7 @@ class InboxTest {
             assertTrue(s.academy.inbox.size <= Inbox.MAX_OPEN)
             assertTrue(s.academy.inbox.all { it.expiresTurn >= s.academy.turn })
         }
-        assertTrue("only $arrivals arrivals", arrivals >= 24)
+        assertTrue("$arrivals arrivals", arrivals in 12..60)
     }
 
     @Test fun `answering spends office hours and money`() {

@@ -91,11 +91,11 @@ interface UniformOption {
 }
 
 enum class CoatColor(override val title: String, val argb: Long, val shadeArgb: Long, override val cost: Int, override val smart: Int) : UniformOption {
-    CADET_GRAY("Cadet Gray", 0xFF7D828A, 0xFF62666D, 2, 10),
+    MIDNIGHT("Midnight Slate", 0xFF2C3340, 0xFF1F252F, 2, 10),
     GRANITE("Aegis Granite", 0xFF4A5261, 0xFF394150, 3, 13),
-    MIDNIGHT("Midnight Slate", 0xFF2C3340, 0xFF1F252F, 4, 16),
-    /** Heritage: the founding-era gray with black braid across the chest. */
-    HERITAGE_GRAY("Founders' Gray, Black Braid", 0xFF868A92, 0xFF696D74, 3, 12)
+    CADET_GRAY("Cadet Gray", 0xFF7D828A, 0xFF62666D, 4, 16),
+    /** Heritage: the founding-era gray, warmer in tone, piped in black down the front. */
+    HERITAGE_GRAY("Founders' Gray", 0xFF8A8780, 0xFF6C6A64, 4, 17)
 }
 
 enum class TrimColor(override val title: String, val argb: Long, override val cost: Int, override val smart: Int) : UniformOption {
@@ -107,7 +107,6 @@ enum class TrimColor(override val title: String, val argb: Long, override val co
 enum class ButtonStyle(override val title: String, val argb: Long, override val cost: Int, override val smart: Int) : UniformOption {
     BRASS_BALL("Brass Ball", 0xFFD9AE4F, 1, 10),
     AEGIS_CREST("Aegis Crest", 0xFFE0B75A, 2, 13),
-    SILVER("Polished Silver", 0xFFD7DBE0, 3, 16),
     /** Heritage: the original buttons, struck with the founders' seal. */
     FOUNDERS("Founders' Seal", 0xFFC9A04A, 2, 11)
 }
@@ -187,13 +186,15 @@ data class RankRegalia(
 
 /** One group's full parade uniform: six pieces and its regalia. */
 data class Dress(
-    val coat: CoatColor = CoatColor.CADET_GRAY,
+    val coat: CoatColor = CoatColor.MIDNIGHT,
     val trim: TrimColor = TrimColor.BLACK,
     val buttons: ButtonStyle = ButtonStyle.BRASS_BALL,
     val trousers: Trousers = Trousers.GRAY_BLACK_STRIPE,
     val headgear: Headgear = Headgear.KEPI,
     val belts: Belts = Belts.WAIST_BELT,
-    val regalia: RankRegalia = RankRegalia()
+    val regalia: RankRegalia = RankRegalia(),
+    /** How a cadet's specialty shows on this group's parade uniform. */
+    val specialtyMark: SpecialtyMark = SpecialtyMark.BRASS_AND_CORD
 ) {
     val pieces: List<UniformOption> get() = listOf(coat, trim, buttons, trousers, headgear, belts)
 }
@@ -209,14 +210,13 @@ data class Worn(
 }
 
 /**
- * The academy's uniform orders: a full parade dress for each of the five groups, and academy-wide field
- * uniform, specialty markings and the Corps Commander's mark.
+ * The academy's uniform orders: a full parade dress for each of the five groups (with its specialty
+ * markings), and an academy-wide field uniform and Corps Commander's mark.
  */
 data class UniformConfig(
     val groups: Map<RankGroup, Dress> = DEFAULT_GROUPS,
     val fieldPattern: FieldPattern = FieldPattern.WOODLAND,
     val fieldCover: FieldCover = FieldCover.PATROL_CAP,
-    val specialtyMark: SpecialtyMark = SpecialtyMark.BRASS_AND_CORD,
     val commanderMark: CommanderMark = CommanderMark.GOLD_SASH
 ) {
     fun dress(g: RankGroup): Dress = groups[g] ?: Dress()
@@ -227,7 +227,9 @@ data class UniformConfig(
     fun withRegalia(g: RankGroup, r: RankRegalia) = withDress(g, dress(g).copy(regalia = r))
 
     fun worn(r: CadetRank): Worn = dress(r).let { d ->
-        Worn(d.coat, d.trim, d.buttons, d.trousers, d.headgear, d.belts, d.regalia, fieldPattern, fieldCover, specialtyMark, commanderMark)
+        // A peaked cap takes no plume
+        val regalia = if (d.headgear == Headgear.PEAKED_CAP) d.regalia.copy(plume = Plume.NONE) else d.regalia
+        Worn(d.coat, d.trim, d.buttons, d.trousers, d.headgear, d.belts, regalia, fieldPattern, fieldCover, d.specialtyMark, commanderMark)
     }
 
     val fieldOptions: List<UniformOption> get() = listOf(fieldPattern, fieldCover)

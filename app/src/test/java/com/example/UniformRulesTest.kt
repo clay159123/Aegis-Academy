@@ -51,15 +51,15 @@ class UniformRulesTest {
 
     @Test fun `finer pieces on a lower group than the one above are flagged`() {
         val u = UniformConfig()
-        val bad = u.withDress(RankGroup.NCO, u.dress(RankGroup.NCO).copy(coat = CoatColor.MIDNIGHT, trim = TrimColor.BRASS, buttons = ButtonStyle.SILVER, trousers = Trousers.WHITE, headgear = Headgear.SHAKO))
+        val bad = u.withDress(RankGroup.NCO, u.dress(RankGroup.NCO).copy(coat = CoatColor.CADET_GRAY, trim = TrimColor.BRASS, buttons = ButtonStyle.AEGIS_CREST, trousers = Trousers.WHITE, headgear = Headgear.SHAKO))
         assertEquals(listOf(RankGroup.NCO to RankGroup.SNCO), UniformRules.outranked(bad))
     }
 
     @Test fun `each Quartermaster tier outscores the one below`() {
         listOf(
-            listOf(CoatColor.CADET_GRAY, CoatColor.GRANITE, CoatColor.MIDNIGHT),
+            listOf(CoatColor.MIDNIGHT, CoatColor.GRANITE, CoatColor.CADET_GRAY),
             listOf(TrimColor.BLACK, TrimColor.CRIMSON, TrimColor.BRASS),
-            listOf(ButtonStyle.BRASS_BALL, ButtonStyle.AEGIS_CREST, ButtonStyle.SILVER),
+            listOf(ButtonStyle.BRASS_BALL, ButtonStyle.AEGIS_CREST),
             listOf(Trousers.GRAY_BLACK_STRIPE, Trousers.GRAY_CRIMSON_STRIPE, Trousers.WHITE),
             listOf(Headgear.KEPI, Headgear.PEAKED_CAP, Headgear.SHAKO)
         ).forEach { tiers ->
@@ -84,7 +84,7 @@ class UniformRulesTest {
     @Test fun `smartness is weighted by how many cadets wear each dress`() {
         val s = newAcademy(1)
         val counts = UniformRules.groupCounts(s)
-        val finer = { d: com.example.domain.model.Dress -> d.copy(coat = CoatColor.MIDNIGHT, trousers = Trousers.WHITE) }
+        val finer = { d: com.example.domain.model.Dress -> d.copy(coat = CoatColor.CADET_GRAY, trousers = Trousers.WHITE) }
         val plebes = s.uniform.withDress(RankGroup.PLEBE, finer(s.uniform.dress(RankGroup.PLEBE)))
         val staff = s.uniform.withDress(RankGroup.CORPS_STAFF, finer(s.uniform.dress(RankGroup.CORPS_STAFF)))
         assertTrue(UniformRules.paradeSmartness(plebes, counts) > UniformRules.paradeSmartness(staff, counts))
@@ -99,6 +99,19 @@ class UniformRulesTest {
         assertEquals(1.0, UniformRules.heritage(worn), 1e-9)
         assertTrue(UniformRules.heritageHonor(worn) > 0)
         assertEquals(0.0, UniformRules.heritage(s), 1e-9)
+    }
+
+    @Test fun `a peaked cap takes no plume`() {
+        val u = UniformConfig()
+        val capped = u.withDress(RankGroup.NCO, u.dress(RankGroup.NCO).copy(headgear = Headgear.PEAKED_CAP))
+        assertEquals(Plume.NONE, capped.worn(CadetRank.CORPORAL).regalia.plume)
+        assertTrue(UniformRules.distinction(UniformRules.worn(capped.dress(RankGroup.NCO))) < UniformRules.distinction(u.regalia(RankGroup.NCO)))
+    }
+
+    @Test fun `specialty markings are set per group`() {
+        val u = UniformConfig().withDress(RankGroup.OFFICER, UniformConfig().dress(RankGroup.OFFICER).copy(specialtyMark = com.example.domain.model.SpecialtyMark.COLORED_COLLAR))
+        assertEquals(com.example.domain.model.SpecialtyMark.COLORED_COLLAR, u.worn(CadetRank.CAPTAIN).specialtyMark)
+        assertEquals(com.example.domain.model.SpecialtyMark.BRASS_AND_CORD, u.worn(CadetRank.PRIVATE).specialtyMark)
     }
 
     @Test fun `better field kit boosts field doctrine`() {
