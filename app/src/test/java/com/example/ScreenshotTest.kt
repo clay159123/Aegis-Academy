@@ -236,6 +236,23 @@ class ScreenshotTest {
             }
         }
     }
+    @Test fun officerHashmarks() {
+        val s = newAcademy(42)
+        val firstie = s.cadets.first { it.classYear == com.example.domain.model.ClassYear.FIRSTIE }
+        shoot("officer_hashmarks") {
+            androidx.compose.foundation.layout.Column {
+                listOf(true to "Hashmarks moved up the forearm", false to "No hashmarks on officers").forEach { (marks, label) ->
+                    androidx.compose.material3.Text(label)
+                    androidx.compose.foundation.layout.Row {
+                        listOf(com.example.domain.model.CadetRank.LIEUTENANT, com.example.domain.model.CadetRank.CAPTAIN, com.example.domain.model.CadetRank.FIRST_CAPTAIN).forEach { r ->
+                            com.example.ui.components.CadetFigure(firstie, com.example.ui.components.CadetLook(s.uniform, r, company = com.example.domain.model.Company.BRAVO,
+                                corpsStaff = r == com.example.domain.model.CadetRank.FIRST_CAPTAIN, officerInsignia = com.example.domain.model.OfficerInsignia.CUFF_BRAID, officerHashmarks = marks), androidx.compose.ui.unit.Dp(190f))
+                        }
+                    }
+                }
+            }
+        }
+    }
     @Test fun guidons() {
         val s = newAcademy(42).let { it.copy(academy = it.academy.copy(streamers = mapOf(com.example.domain.model.Company.ALPHA to listOf(1, 2, 3), com.example.domain.model.Company.CHARLIE to listOf(4)))) }
         shoot("guidons") {

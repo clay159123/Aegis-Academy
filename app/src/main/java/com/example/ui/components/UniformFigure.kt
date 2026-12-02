@@ -44,7 +44,9 @@ data class CadetLook(
     val corpsStaff: Boolean = false,
     /** The Corps Commander wears the academy's Commander's mark on top of the Corps Staff regalia. */
     val commander: Boolean = false,
-    val officerInsignia: com.example.domain.model.OfficerInsignia = com.example.domain.model.OfficerInsignia.CHEVRONS
+    val officerInsignia: com.example.domain.model.OfficerInsignia = com.example.domain.model.OfficerInsignia.CHEVRONS,
+    /** Whether officers in cuff braid still wear service hashmarks (moved up the forearm). */
+    val officerHashmarks: Boolean = true
 ) {
     /** Officer seniority for braid and pips: Lieutenant 1 up to First Captain 5; 0 for NCOs. */
     val officerLevel: Int get() = if (rank.isOfficer) rank.ordinal - com.example.domain.model.CadetRank.LIEUTENANT.ordinal + 1 else 0
@@ -252,7 +254,7 @@ private fun DrawScope.drawParadeDetails(box: Rect, cadet: Cadet, look: CadetLook
         }
     }
     // Service hashmarks on the left cuff: one per year completed (above the braid when an officer wears it)
-    repeat(cadet.classYear.stripes) { i ->
+    if (!look.braid || look.officerHashmarks) repeat(cadet.classYear.stripes) { i ->
         val yy = (if (look.braid) 0.40f else 0.43f) - i * 0.014f
         drawLine(trim, Offset(x(0.19f), y(yy + 0.008f)), Offset(x(0.26f), y(yy - 0.004f)), strokeWidth = W * 0.012f)
     }
