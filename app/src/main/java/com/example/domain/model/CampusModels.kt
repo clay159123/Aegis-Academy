@@ -17,9 +17,9 @@ enum class Building(
         "Superintendent's Hall", "Command of the academy", 1,
         listOf(
             "Seat of command. Other buildings can rise no higher than this hall.",
-            "+1 mentoring session a week.",
+            "+1 office hour a week.",
             "A second construction crew: two projects at once.",
-            "+1 Commandant's Commendation a year."
+            "+1 Commandant's Commendation a year and +1 office hour a week."
         )
     ),
     BARRACKS(

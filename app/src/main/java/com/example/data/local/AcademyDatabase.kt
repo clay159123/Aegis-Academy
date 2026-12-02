@@ -23,7 +23,7 @@ data class AcademyEntity(
     val honor: Double,
     val commissionedTotal: Int,
     val pendingDilemmaId: String?,
-    val mentorshipsLeft: Int,
+    val officeHours: Int,
     /** "BILLET=cadetId;BILLET=cadetId" */
     val billetsCsv: String,
     val rngSeed: Long,
@@ -42,6 +42,8 @@ data class AcademyEntity(
     /** "ALPHA=1,3;..." years won */
     val streamersCsv: String,
     val recentDilemmasCsv: String,
+    val inboxCsv: String = "",
+    val recentInboxCsv: String = "",
     /** "cadetId|AWARD|reason" per line */
     val reviewsText: String,
     val billetReviewsText: String = "",
@@ -173,7 +175,7 @@ interface AcademyDao {
 
 @Database(
     entities = [AcademyEntity::class, CadetEntity::class, AlumnusEntity::class, ReportEntity::class],
-    version = 14,
+    version = 15,
     exportSchema = false
 )
 abstract class AcademyDatabase : RoomDatabase() {

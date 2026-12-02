@@ -69,7 +69,7 @@ class CampusRulesTest {
         val built = s.copy(academy = s.academy.copy(campus = mapOf(
             Building.SUPERINTENDENTS_HALL to 4, Building.ACADEMIC_HALL to 4, Building.MESS_HALL to 4, Building.TACTICS_CENTER to 3
         )))
-        assertEquals(4, CampusRules.mentorships(built.academy))
+        assertEquals(6, CampusRules.officeHours(built.academy))
         assertTrue(CampusRules.examBonus(built.academy) > 0)
         assertTrue(CampusRules.moraleBonus(built.academy) > CampusRules.moraleBonus(s.academy))
         val before = AcademySimulationEngine.trainingHours(s)

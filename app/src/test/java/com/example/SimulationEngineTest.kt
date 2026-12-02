@@ -100,7 +100,7 @@ class SimulationEngineTest {
         val s = fresh()
         val id = s.cadets.first().id
         val ok = AcademyActions.mentor(s, id, Attribute.TACTICS) as AcademyActions.Outcome.Ok
-        assertEquals(AcademyState.MENTORSHIPS_PER_WEEK - 1, ok.state.academy.mentorshipsLeft)
+        assertEquals(AcademyState.OFFICE_HOURS_PER_WEEK - 1, ok.state.academy.officeHours)
         assertTrue(ok.state.cadet(id)!!.tactics > s.cadet(id)!!.tactics)
         assertTrue(AcademyActions.mentor(ok.state, id, Attribute.FITNESS) is AcademyActions.Outcome.Refused)
     }

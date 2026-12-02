@@ -102,7 +102,7 @@ object CampusRules {
     /** Wargame cells (Tactics Center Tier 3+) turn some tactical hours into leadership. */
     fun wargameLeadershipShare(a: AcademyState): Double = if (tier(a, Building.TACTICS_CENTER) >= 3) 0.15 else 0.0
 
-    fun mentorships(a: AcademyState): Int = AcademyState.MENTORSHIPS_PER_WEEK + if (tier(a, Building.SUPERINTENDENTS_HALL) >= 2) 1 else 0
+    fun officeHours(a: AcademyState): Int = AcademyState.OFFICE_HOURS_PER_WEEK + (if (tier(a, Building.SUPERINTENDENTS_HALL) >= 2) 1 else 0) + (if (tier(a, Building.SUPERINTENDENTS_HALL) >= 4) 1 else 0)
 
     fun extraBoardAllotment(a: AcademyState, award: com.example.domain.model.Award): Int =
         if (award == com.example.domain.model.Award.COMMANDANTS_COMMENDATION && tier(a, Building.SUPERINTENDENTS_HALL) >= 4) 1 else 0

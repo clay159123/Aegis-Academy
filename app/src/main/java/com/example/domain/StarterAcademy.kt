@@ -27,11 +27,13 @@ object StarterAcademy {
                 cadets += if (settled) c.copy(specialty = c.declared ?: SpecialtyRules.preference(c, rng), declared = null) else c
             }
         }
-        return GameState(
+        val start = GameState(
             // The starting classes count from where they stand today; Aegis Command judges from Year 4.
             academy = AcademyState(appointmentsPending = true, sortingPending = true, rngSeed = rng.nextLong(), classSizes = mapOf(1 to sizes.getValue(ClassYear.FIRSTIE), 2 to sizes.getValue(ClassYear.SECOND_CLASS), 3 to sizes.getValue(ClassYear.YEARLING), 4 to sizes.getValue(ClassYear.PLEBE))),
             curriculum = Curriculum(),
             cadets = cadets
         )
+        // A first few letters waiting on the Superintendent's desk
+        return Inbox.arrive(start, rng, 2)
     }
 }

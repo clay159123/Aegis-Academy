@@ -65,7 +65,7 @@ object AcademyActions {
 
     fun mentor(state: GameState, cadetId: String, focus: Attribute): Outcome {
         val cadet = state.cadet(cadetId) ?: return Outcome.Refused("That cadet is no longer at the academy.")
-        if (state.academy.mentorshipsLeft <= 0) return Outcome.Refused("No mentoring sessions left this week.")
+        if (state.academy.officeHours <= 0) return Outcome.Refused("No office hours left this week.")
         if (cadet.lastMentoredTurn == state.academy.turn) return Outcome.Refused("${cadet.formalName} has already been mentored this week.")
         val gain = MENTOR_GAIN * cadet.potential * AcademySimulationEngine.headroom(cadet.attr(focus))
         val updated = cadet.withAttr(focus, cadet.attr(focus) + gain)
@@ -73,7 +73,7 @@ object AcademyActions {
         return Outcome.Ok(
             state.copy(
                 cadets = state.cadets.map { if (it.id == cadetId) updated else it },
-                academy = state.academy.copy(mentorshipsLeft = state.academy.mentorshipsLeft - 1)
+                academy = state.academy.copy(officeHours = state.academy.officeHours - 1)
             ),
             "Mentored ${cadet.formalName} in ${focus.title} (+${"%.1f".format(gain)})."
         )
@@ -95,6 +95,8 @@ object AcademyActions {
 
     fun vacate(state: GameState, billet: Billet): GameState =
         LeadershipReviews.prune(ChainOfCommand.settle(state, state.copy(academy = state.academy.copy(billets = state.academy.billets - billet))).first)
+
+    fun answerInbox(state: GameState, index: Int, choice: Int) = Inbox.answer(state, index, choice)
 
     fun settleBilletReview(state: GameState, index: Int, verdict: com.example.domain.model.BilletVerdict) = LeadershipReviews.settle(state, index, verdict)
 
