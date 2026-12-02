@@ -103,6 +103,10 @@ object AcademyActions {
     fun bookEvent(state: GameState, type: com.example.domain.model.EventType, week: Int) = Calendar.book(state, type, week)
     fun cancelEvent(state: GameState, turn: Int) = Calendar.cancel(state, turn)
 
+    fun hireStaff(state: GameState, applicantId: String) = StaffRules.hire(state, applicantId)
+    fun dismissStaff(state: GameState, staffId: String) = StaffRules.dismiss(state, staffId)
+    fun toggleSeminar(state: GameState, staffId: String) = StaffRules.toggleSeminar(state, staffId)
+
     fun dismissCeremony(state: GameState): GameState = Ceremonies.dismiss(state)
 
     fun answerInbox(state: GameState, index: Int, choice: Int) = Inbox.answer(state, index, choice)

@@ -33,7 +33,8 @@ object StarterAcademy {
             curriculum = Curriculum(),
             cadets = cadets
         )
-        // A first few letters waiting on the Superintendent's desk
-        return Inbox.arrive(start, rng, 2)
+        // A full staff of ordinary officers, a few applicants, and a first few letters on the desk
+        val staffed = start.copy(academy = StaffRules.refreshApplicants(start.academy.copy(staff = StaffRules.initial(rng)), rng))
+        return Inbox.arrive(staffed, rng, 2)
     }
 }

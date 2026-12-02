@@ -82,7 +82,7 @@ object Calendar {
     fun openWeek(a: AcademyState, rng: Random, minAhead: Int = 2, maxAhead: Int = 4): Int? =
         ((a.week + minAhead)..(a.week + maxAhead).coerceAtMost(AcademyState.WEEKS_PER_SEMESTER))
             // Not a week already booked, nor one promised to another invitation still in the inbox
-            .filter { w -> milestone(w) == null && bookingAt(a, turnOf(a, w)) == null && a.inbox.none { it.arg == turnOf(a, w) } }
+            .filter { w -> milestone(w) == null && bookingAt(a, turnOf(a, w)) == null && a.inbox.none { it.key.startsWith("invite_") && it.arg == turnOf(a, w) } }
             .randomOrNull(rng)
 
     // ---- holding events ----

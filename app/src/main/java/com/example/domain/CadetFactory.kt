@@ -8,7 +8,7 @@ import kotlin.random.Random
 
 /** Builds new cadets: names, looks, hometowns and starting attributes. */
 object CadetFactory {
-    private val maleFirst = listOf(
+    internal val maleFirst = listOf(
         "James", "Marcus", "Ethan", "Daniel", "Elijah", "Owen", "Caleb", "Mateo", "Jonah", "Isaiah",
         "Samuel", "Wyatt", "Andre", "Kenji", "Diego", "Theo", "Rafael", "Malik", "Connor", "Nathan",
         "Gabriel", "Tobias", "Arjun", "Silas", "Reid", "Julian", "Dominic", "Hector", "Quinn", "Victor",
@@ -22,7 +22,7 @@ object CadetFactory {
         "Ruben", "Santiago", "Soren", "Tariq", "Tate", "Tomas", "Trent", "Vikram", "Wade", "Warren",
         "Yusuf", "Zane", "Rohan", "Callan"
     )
-    private val lastNames = listOf(
+    internal val lastNames = listOf(
         "Hale", "Mercer", "Okafor", "Reyes", "Thornton", "Nakamura", "Castillo", "Brennan", "Whitaker", "Adebayo",
         "Lindqvist", "Ortega", "Vance", "Sullivan", "Park", "Delgado", "Fairbanks", "Kowalski", "Ashford", "Mendez",
         "Calloway", "Novak", "Harrington", "Osei", "Bishop", "Navarro", "Kincaid", "Sato", "Montgomery", "Rhee",

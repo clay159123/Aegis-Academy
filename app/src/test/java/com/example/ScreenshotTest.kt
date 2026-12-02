@@ -271,6 +271,22 @@ class ScreenshotTest {
         val g = s
         shoot("ceremony_awards") { com.example.ui.components.CeremonyScene(g, g.academy.pendingCeremony!!) }
     }
+    @Test fun staffFigures() {
+        val s = newAcademy(42)
+        val picks = listOf(com.example.domain.model.StaffRole.DEAN, com.example.domain.model.StaffRole.COMMANDANT, com.example.domain.model.StaffRole.HEAD_FIELD,
+            com.example.domain.model.StaffRole.TAC_ALPHA, com.example.domain.model.StaffRole.TAC_BRAVO, com.example.domain.model.StaffRole.HEAD_STRATEGY)
+        shoot("staff") {
+            androidx.compose.foundation.layout.Column {
+                androidx.compose.foundation.layout.FlowRow {
+                    picks.forEach { r -> s.academy.staff.firstOrNull { it.role == r }?.let { m -> com.example.ui.components.StaffFigure(m, androidx.compose.ui.unit.Dp(200f)) } }
+                }
+                androidx.compose.foundation.layout.Row {
+                    s.academy.staff.take(5).forEach { m -> com.example.ui.components.StaffPortrait(m, androidx.compose.ui.unit.Dp(70f)) }
+                }
+            }
+        }
+    }
+    @Test fun faculty() { shoot("faculty") { com.example.ui.screens.FacultyScreen(newAcademy(42), PaddingValues(), {}, {}, {}) } }
     @Test fun guidons() {
         val s = newAcademy(42).let { it.copy(academy = it.academy.copy(streamers = mapOf(com.example.domain.model.Company.ALPHA to listOf(1, 2, 3), com.example.domain.model.Company.CHARLIE to listOf(4)))) }
         shoot("guidons") {
