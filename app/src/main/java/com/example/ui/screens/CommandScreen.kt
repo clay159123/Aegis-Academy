@@ -346,7 +346,7 @@ private fun LedgerCard(game: GameState) {
         row("Aegis Command appropriation", l.appropriation)
         row("Faculty payroll", -l.payroll)
         row("Cadet upkeep (${game.cadets.size})", -l.upkeep)
-        row("Curriculum (${game.curriculum.totalHours} h, ${game.curriculum.rigor.title})", -l.curriculum)
+        row("Curriculum (${game.curriculum.averageTotal(game.cadets).roundToInt()} h, ${game.curriculum.rigor.title})", -l.curriculum)
         row("Uniforms & regalia", -l.uniforms)
         if (l.campus > 0) row("Campus upkeep", -l.campus)
         Box(Modifier.padding(vertical = 4.dp).fillMaxWidth().height(1.dp).background(extra.stoneLine))

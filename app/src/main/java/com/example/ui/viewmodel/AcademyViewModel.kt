@@ -88,7 +88,9 @@ class AcademyViewModel(app: Application) : AndroidViewModel(app) {
         persist(result.state, result.report)
     }
 
-    fun setHours(p: Pillar, hours: Int) = mutate { AcademyActions.setHours(it, p, hours) }
+    fun setCoreHours(p: Pillar, hours: Int) = mutate { AcademyActions.setCoreHours(it, p, hours) }
+    fun setTrackHours(sp: com.example.domain.model.Specialty?, p: Pillar, hours: Int) = mutate { AcademyActions.setTrackHours(it, sp, p, hours) }
+    fun resetTrack(sp: com.example.domain.model.Specialty?) = mutate { AcademyActions.resetTrack(it, sp) }
     fun setRigor(r: Rigor) = mutate { AcademyActions.setRigor(it, r) }
     fun setUniform(u: com.example.domain.model.UniformConfig) {
         _ui.value.game?.let { g -> when (val o = AcademyActions.setUniform(g, u)) {

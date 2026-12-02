@@ -74,7 +74,10 @@ class AcademyRepository(private val dao: AcademyDao) {
             officeHours = academy.officeHours,
             billetsCsv = academy.billets.entries.joinToString(";") { "${it.key.name}=${it.value}" },
             rngSeed = academy.rngSeed,
-            curriculumCsv = curriculum.hours.entries.joinToString(";") { "${it.key.name}=${it.value}" },
+            // "core.PILLAR=h", "GENERAL.PILLAR=h" and "INFANTRY.PILLAR=h" for each specialty's track
+            curriculumCsv = (curriculum.core.entries.map { "core.${it.key.name}=${it.value}" } +
+                curriculum.general.entries.map { "GENERAL.${it.key.name}=${it.value}" } +
+                curriculum.tracks.flatMap { (sp, t) -> t.entries.map { "${sp.name}.${it.key.name}=${it.value}" } }).joinToString(";"),
             rigorName = curriculum.rigor.name,
             uniformCsv = UniformCodec.encode(uniform),
             boardUsedCsv = encodeAwards(academy.boardUsed),
@@ -159,11 +162,15 @@ class AcademyRepository(private val dao: AcademyDao) {
         )
 
         fun AcademyEntity.toCurriculum(): Curriculum {
-            val saved = pairs(curriculumCsv).mapNotNull { (k, v) ->
-                val p = Pillar.entries.firstOrNull { it.name == k } ?: return@mapNotNull null
-                p to (v.toIntOrNull() ?: 0)
-            }.toMap()
-            return Curriculum(hours = Pillar.entries.associateWith { saved[it] ?: 0 }, rigor = enumOr(rigorName, Rigor.STANDARD))
+            val saved = pairs(curriculumCsv).associate { (k, v) -> k to (v.toIntOrNull() ?: 0) }
+            val d = Curriculum()
+            fun read(prefix: String, def: Map<Pillar, Int>) = Pillar.entries.associateWith { saved["$prefix.${it.name}"] ?: def[it] ?: 0 }
+            return Curriculum(
+                core = read("core", d.core),
+                general = read("GENERAL", d.general),
+                tracks = com.example.domain.model.Specialty.entries.associateWith { sp -> read(sp.name, d.track(sp)) },
+                rigor = enumOr(rigorName, Rigor.STANDARD)
+            )
         }
 
         fun encodeAwards(m: Map<Award, Int>) = m.filterValues { it > 0 }.entries.joinToString(";") { "${it.key.name}=${it.value}" }

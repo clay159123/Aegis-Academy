@@ -57,17 +57,17 @@ object AcademySimulationEngine {
         appropriation = BASE_APPROPRIATION + state.academy.prestige * APPROPRIATION_PER_PRESTIGE,
         payroll = FACULTY_PAYROLL,
         upkeep = UPKEEP_PER_CADET * state.cadets.size,
-        curriculum = (state.curriculum.totalHours * COST_PER_HOUR * rigorCost(state.curriculum.rigor)).roundToInt(),
+        curriculum = (state.curriculum.averageTotal(state.cadets) * COST_PER_HOUR * rigorCost(state.curriculum.rigor)).roundToInt(),
         uniforms = UniformRules.weeklyCost(state),
         campus = CampusRules.weeklyUpkeep(state.academy)
     )
 
     /** Hours of training each attribute receives from the curriculum, before modifiers. */
-    fun attributeHours(c: Curriculum, fieldKit: Double = 1.0): Map<Attribute, Double> {
+    fun attributeHours(c: Curriculum, fieldKit: Double = 1.0, sp: Specialty? = null): Map<Attribute, Double> {
         val out = Attribute.entries.associateWith { 0.0 }.toMutableMap()
         Pillar.entries.forEach { p ->
             val eff = if (p == Pillar.FIELD_DOCTRINE) fieldKit else 1.0
-            p.trains.forEach { (a, w) -> out[a] = out.getValue(a) + c.hoursFor(p) * w * eff }
+            p.trains.forEach { (a, w) -> out[a] = out.getValue(a) + c.hours(sp, p) * w * eff }
         }
         return out
     }
@@ -76,17 +76,17 @@ object AcademySimulationEngine {
      * Effective training hours per attribute this week: the timetable, how well each pillar's building
      * lands it, field kit for Field Doctrine, and wargames turning some tactics into leadership.
      */
-    fun trainingHours(state: GameState): Map<Attribute, Double> {
+    fun trainingHours(state: GameState, sp: Specialty? = null): Map<Attribute, Double> {
         val c = state.curriculum
         val a = state.academy
         val fieldKit = UniformRules.fieldKitMultiplier(state.uniform)
         val out = Attribute.entries.associateWith { 0.0 }.toMutableMap()
         Pillar.entries.forEach { p ->
             val eff = CampusRules.pillarMultiplier(a, p) * if (p == Pillar.FIELD_DOCTRINE) fieldKit else 1.0
-            p.trains.forEach { (attr, w) -> out[attr] = out.getValue(attr) + c.hoursFor(p) * w * eff }
+            p.trains.forEach { (attr, w) -> out[attr] = out.getValue(attr) + c.hours(sp, p) * w * eff }
         }
         val wargame = CampusRules.wargameLeadershipShare(a)
-        if (wargame > 0) out[Attribute.LEADERSHIP] = out.getValue(Attribute.LEADERSHIP) + c.hoursFor(Pillar.TACTICAL_COMMAND) * wargame
+        if (wargame > 0) out[Attribute.LEADERSHIP] = out.getValue(Attribute.LEADERSHIP) + c.hours(sp, Pillar.TACTICAL_COMMAND) * wargame
         return out
     }
 
@@ -94,11 +94,11 @@ object AcademySimulationEngine {
     fun headroom(v: Double) = (1.08 - v / 100.0).coerceIn(0.05, 1.0)
 
     /** Weekly load on a cadet from the timetable. */
-    fun load(c: Curriculum) = c.totalHours * c.rigor.fatigue
+    fun load(c: Curriculum, sp: Specialty? = null) = c.totalFor(sp) * c.rigor.fatigue
 
     /** Where corps fatigue settles if this curriculum runs for a while (for an average-fitness cadet). */
-    fun projectedFatigue(c: Curriculum, fitness: Double = 45.0, recoveryBonus: Double = 0.0): Double =
-        ((load(c) * 0.9 * fitnessStrain(fitness) - 15.0) / (0.25 + recoveryBonus)).coerceIn(0.0, 100.0)
+    fun projectedFatigue(c: Curriculum, fitness: Double = 45.0, recoveryBonus: Double = 0.0, sp: Specialty? = null): Double =
+        ((load(c, sp) * 0.9 * fitnessStrain(fitness) - 15.0) / (0.25 + recoveryBonus)).coerceIn(0.0, 100.0)
 
     private fun fitnessStrain(fitness: Double) = 1.2 - fitness / 200.0
 
@@ -115,12 +115,16 @@ object AcademySimulationEngine {
         val start = input.academy
         var academy = start
         val curriculum = input.curriculum
-        val attrHours = trainingHours(input)
         // Each company's trait: its pillar counts a little more for its own cadets
-        val companyHours = Company.entries.associateWith { co ->
-            val h = attrHours.toMutableMap()
-            co.trait.trains.forEach { (a, w) -> h[a] = h.getValue(a) + curriculum.hoursFor(co.trait) * w * Company.TRAIT_BONUS }
-            h
+        // Each cadet trains on the core plus his specialty's track (General Studies if he has none);
+        // his company's trait adds a little to its pillar. Corps Staff stand apart from the companies.
+        val trackHours = HashMap<Specialty?, Map<Attribute, Double>>()
+        val unitHours = HashMap<Pair<Specialty?, Company?>, Map<Attribute, Double>>()
+        fun hoursOf(c: Cadet, staff: Boolean): Map<Attribute, Double> = unitHours.getOrPut(c.specialty to if (staff) null else c.company) {
+            val base = trackHours.getOrPut(c.specialty) { trainingHours(input, c.specialty) }
+            if (staff) base else base.toMutableMap().also { h ->
+                c.company.trait.trains.forEach { (a, w) -> h[a] = h.getValue(a) + curriculum.hours(c.specialty, c.company.trait) * w * Company.TRAIT_BONUS }
+            }
         }
         val uniformMorale = UniformRules.moraleEffect(input)
         val regalia = UniformRules.regaliaScore(input)
@@ -177,10 +181,10 @@ object AcademySimulationEngine {
         val separated = mutableListOf<Cadet>()
         val developed = input.cadets.mapNotNull { c0 ->
             var c = c0
-            Attribute.entries.forEach { a -> c = c.withAttr(a, c.attr(a) + growth(c0, a, (if (c0.id in staff) attrHours else companyHours.getValue(c0.company)).getValue(a), curriculum.rigor) * SpecialtyRules.growthBoost(c0, a)) }
+            Attribute.entries.forEach { a -> c = c.withAttr(a, c.attr(a) + growth(c0, a, hoursOf(c0, c0.id in staff).getValue(a), curriculum.rigor) * SpecialtyRules.growthBoost(c0, a)) }
             if (c.id in billetIds) c = c.withAttr(Attribute.LEADERSHIP, c.leadership + 0.35 * c.potential * headroom(c.leadership))
 
-            val fatigue = c.fatigue + load(curriculum) * 0.9 * fitnessStrain(c.fitness) - recovery * c.fatigue - 15.0
+            val fatigue = c.fatigue + load(curriculum, c0.specialty) * 0.9 * fitnessStrain(c.fitness) - recovery * c.fatigue - 15.0
             c = c.copy(fatigue = fatigue.coerceIn(0.0, 100.0))
 
             val target = 62.0 + (academy.honor - 50) * 0.15 + fcMorale + uniformMorale + campusMorale + AwardRules.moraleBonus(c) + (if (c.id in staff) 0.0 else companyLead.getValue(c.company) + squadMorale(c0)) -
@@ -236,7 +240,7 @@ object AcademySimulationEngine {
 
         // 4) Honor
         val avgDiscipline = cadets.averageOf { it.discipline }
-        val honorTarget = HONOR_BASE + curriculum.hoursFor(Pillar.DRILL_HONOR) * 2.5 + (avgDiscipline - 45) * 0.5 + fcHonor + CampusRules.honorTargetBonus(start) + UniformRules.heritageHonor(input)
+        val honorTarget = HONOR_BASE + curriculum.averageHours(Pillar.DRILL_HONOR, cadets) * 2.5 + (avgDiscipline - 45) * 0.5 + fcHonor + CampusRules.honorTargetBonus(start) + UniformRules.heritageHonor(input)
         val honor = academy.honor + (honorTarget - academy.honor) * 0.08 - incidents * 0.4
         academy = academy.copy(honor = honor.coerceIn(0.0, 100.0))
         val prestigeDrift = when { academy.honor >= 80 && academy.week % 2 == 0 -> 1; academy.honor < 40 -> -1; else -> 0 }

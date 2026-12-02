@@ -52,6 +52,8 @@ fun StoneCard(
     /** When set, the card collapses to its title; tapping the title toggles it. */
     collapsed: Boolean? = null,
     onToggle: () -> Unit = {},
+    /** A line under the title that stays visible when the card is collapsed. */
+    subtitle: String? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val extra = LocalAcademyColors.current
@@ -74,6 +76,8 @@ fun StoneCard(
                         contentDescription = if (collapsed) "Expand" else "Collapse", tint = extra.brass, modifier = Modifier.padding(start = 6.dp)
                     )
                 }
+                if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.labelMedium, color = extra.brass,
+                    modifier = Modifier.then(if (collapsed != null) Modifier.clickable(onClick = onToggle) else Modifier))
                 if (collapsed != true) Box(Modifier.padding(top = 6.dp, bottom = 10.dp).fillMaxWidth().height(1.dp).background(extra.brass.copy(alpha = 0.6f)))
             }
             if (collapsed != true) content()

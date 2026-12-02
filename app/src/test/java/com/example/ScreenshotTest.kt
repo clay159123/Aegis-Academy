@@ -65,7 +65,7 @@ class ScreenshotTest {
         val s = midgame()
         shoot("command_dark", dark = true) { CommandScreen(s, emptyList(), PaddingValues(), {}, {}, {}, {}, {}, {}) }
     }
-    @Test fun academics() { shoot("academics") { AcademicsScreen(newAcademy(42), PaddingValues(), { _, _ -> }, {}) } }
+    @Test fun academics() { shoot("academics") { AcademicsScreen(newAcademy(42), PaddingValues(), { _, _ -> }, { _, _, _ -> }, {}, {}) } }
     @Test fun corps() { shoot("corps") { CorpsScreen(newAcademy(42), PaddingValues(), { _, _ -> }, { _, _ -> }, {}) } }
     @Test fun portraits() {
         val s = newAcademy(42)

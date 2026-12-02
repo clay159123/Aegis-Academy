@@ -110,9 +110,10 @@ object AwardRules {
                 if (grade > (c.awards[Award.MARKSMANSHIP] ?: 0)) give(c, Award.MARKSMANSHIP, grade)
             }
             // Field qualification
-            if (s.curriculum.hoursFor(Pillar.FIELD_DOCTRINE) >= 3) {
+            // Cadets whose schedule gives Field Doctrine at least 3 hours a week can qualify
+            run {
                 val ease = CampusRules.fieldBadgeEase(s.academy)
-                s.cadets.filter { it.tactics >= 58 - ease && it.fitness >= 55 - ease && !it.holds(Award.FIELD_DOCTRINE) }.forEach { give(it, Award.FIELD_DOCTRINE) }
+                s.cadets.filter { s.curriculum.hours(it.specialty, Pillar.FIELD_DOCTRINE) >= 3 && it.tactics >= 58 - ease && it.fitness >= 55 - ease && !it.holds(Award.FIELD_DOCTRINE) }.forEach { give(it, Award.FIELD_DOCTRINE) }
             }
             // Honor Company: the year's intramural champion, with a streamer for its guidon
             val staff = ChainOfCommand.staffIds(s.academy)
