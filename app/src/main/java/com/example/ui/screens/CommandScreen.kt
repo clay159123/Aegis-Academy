@@ -83,6 +83,8 @@ fun CommandScreen(
     val extra = LocalAcademyColors.current
     val pending = Dilemmas.decode(a.pendingDilemmaId, game)
     val boardOpen = com.example.domain.AwardRules.boardInSession(a)
+    var ceremony by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<com.example.domain.model.Ceremony?>(null) }
+    ceremony?.let { c -> com.example.ui.components.CeremonyDialog(game, c) { ceremony = null } }
     Column(Modifier.fillMaxSize().padding(contentPadding)) {
         LazyColumn(
             Modifier.weight(1f),
@@ -179,6 +181,19 @@ fun CommandScreen(
             item { LedgerCard(game) }
             item {
                 StoneCard(title = "Briefings") {
+                    // Ceremonies, most recent first, to look back on
+                    if (a.ceremonies.isNotEmpty()) {
+                        SectionLabel("Ceremonies")
+                        a.ceremonies.reversed().forEach { c ->
+                            TextButton(onClick = { ceremony = c }, modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.fillMaxWidth()) {
+                                    Text(c.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                                    Text("${c.kind.place} · ${c.sitters.size} honored", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                        SectionLabel("Weekly")
+                    }
                     if (reports.isEmpty()) Text("No briefings yet. Advance the week to receive your first report.", style = MaterialTheme.typography.bodyMedium)
                     reports.take(6).forEach { r ->
                         TextButton(onClick = { onOpenReport(r) }, modifier = Modifier.fillMaxWidth()) {

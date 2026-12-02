@@ -173,6 +173,11 @@ fun AcademyApp(vm: AcademyViewModel) {
         }
     }
 
+    // A board has just closed: show its ceremony once
+    if (!boardUp && ui.freshReport == null) game.academy.pendingCeremony?.let { c ->
+        com.example.ui.components.CeremonyDialog(game, c, onClose = vm::dismissCeremony)
+    }
+
     (ui.freshReport ?: openReport)?.let { r ->
         BriefingDialog(r, onDismiss = { if (ui.freshReport != null) vm.dismissReport() else openReport = null })
     }

@@ -297,6 +297,11 @@ data class AcademyState(
     val recentInbox: List<String> = emptyList(),
     /** Events booked or accepted for coming weeks. */
     val calendar: List<Booking> = emptyList(),
+    /** Board awards conferred this year, as "cadetId:AWARD", for the Awards Ceremony. */
+    val boardConferred: List<String> = emptyList(),
+    /** A ceremony to show the Superintendent now, and the most recent ones to look back on. */
+    val pendingCeremony: Ceremony? = null,
+    val ceremonies: List<Ceremony> = emptyList(),
     /** How many plebes entered each class, keyed by the year that class graduates. */
     val classSizes: Map<Int, Int> = emptyMap()
 ) {
@@ -376,3 +381,32 @@ enum class BilletLapse(val title: String) { CONDUCT("Conduct"), ACADEMIC("Academ
 enum class BilletVerdict(val title: String) { KEEP("Keep him"), WARN("Warn him"), RELIEVE("Relieve him") }
 
 data class BilletReview(val cadetId: String, val billet: Billet, val cause: BilletLapse, val reason: String, val advice: BilletVerdict)
+
+
+/** The pictures taken when boards close: who was honored, in their new uniforms. */
+enum class CeremonyKind(val title: String, val place: String) {
+    AWARDS("Awards Ceremony", "Heritage Hall"),
+    CHANGE_OF_COMMAND("Change of Command", "Parade Plain"),
+    SQUAD_LEADERS("Squad Leaders", "Parade Plain")
+}
+
+/** One cadet as he stood at a ceremony, kept so the picture survives his graduation. */
+data class Sitter(
+    val firstName: String,
+    val lastName: String,
+    val skinTone: SkinTone,
+    val faceSeed: Int,
+    val classYear: ClassYear,
+    val company: Company,
+    val specialty: Specialty?,
+    val awards: Map<Award, Int>,
+    val rank: CadetRank,
+    val corpsStaff: Boolean,
+    val commander: Boolean,
+    /** What he was honored for: an award or a billet. */
+    val caption: String
+)
+
+data class Ceremony(val kind: CeremonyKind, val year: Int, val semester: Semester, val sitters: List<Sitter>) {
+    val title: String get() = "${kind.title} · Year $year"
+}

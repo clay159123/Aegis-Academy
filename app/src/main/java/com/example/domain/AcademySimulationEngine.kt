@@ -466,6 +466,7 @@ object AcademySimulationEngine {
                 billets = billets,
                 // A new academic year: the awards board starts fresh
                 boardUsed = emptyMap(),
+                boardConferred = emptyList(),
                 boardAdjourned = false,
                 appointmentsPending = true,
                 sortingPending = true,
