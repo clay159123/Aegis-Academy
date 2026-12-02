@@ -67,7 +67,7 @@ import kotlin.math.roundToInt
 private enum class SortBy(val title: String) { OVERALL("Overall"), NAME("Name"), MORALE("Morale") }
 
 /** Quick filters for the roster. */
-private enum class Quick(val title: String) { LEADERSHIP("Leadership"), AT_RISK("At risk"), PROBATION("Probation"), UNDECLARED("Undeclared") }
+private enum class Quick(val title: String) { LEADERSHIP("Leadership"), CORPS_STAFF("Corps Staff"), AT_RISK("At risk"), PROBATION("Probation"), UNDECLARED("Undeclared") }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -84,7 +84,8 @@ fun CorpsScreen(
     onCounsel: (String, com.example.domain.model.Specialty) -> Unit = { _, _ -> },
     onTalkWavering: (String) -> Unit = {},
     onLighten: (String) -> Unit = {},
-    onGrantDenied: (String) -> Unit = {}
+    onGrantDenied: (String) -> Unit = {},
+    onSettleBilletReview: (Int, com.example.domain.model.BilletVerdict) -> Unit = { _, _ -> }
 ) {
     var filter by rememberSaveable { mutableStateOf<ClassYear?>(null) }
     var chainCollapsed by rememberSaveable { mutableStateOf(true) }
@@ -98,15 +99,17 @@ fun CorpsScreen(
     var billetPicker by rememberSaveable { mutableStateOf<Billet?>(null) }
     val extra = LocalAcademyColors.current
     val billetOf = game.academy.billets.entries.associate { it.value to it.key }
+    val staff = com.example.domain.ChainOfCommand.staffIds(game.academy)
 
     val shown = game.cadets
         .filter { filter == null || it.classYear == filter }
-        .filter { companyFilter == null || it.company == companyFilter }
+        .filter { companyFilter == null || (it.company == companyFilter && it.id !in staff) }
         .filter { specialtyFilter == null || it.specialty == specialtyFilter }
         .filter { c ->
             when (quick) {
                 null -> true
                 Quick.LEADERSHIP -> c.id in billetOf
+                Quick.CORPS_STAFF -> c.id in staff
                 Quick.AT_RISK -> c.wavering != null
                 Quick.PROBATION -> c.onProbation
                 Quick.UNDECLARED -> c.specialty == null
@@ -131,6 +134,7 @@ fun CorpsScreen(
                 Pill("Mentoring ${game.academy.mentorshipsLeft} left", extra.brass)
             }
         }
+        if (game.academy.billetReviews.isNotEmpty()) item { LeadershipDesk(game, onSettleBilletReview) }
         if (com.example.domain.AttritionRules.wavering(game).isNotEmpty()) item { WaveringDesk(game, onTalkWavering, onLighten, onGrantDenied) }
         if (com.example.domain.SpecialtyRules.pending(game).isNotEmpty() || com.example.domain.SpecialtyRules.overdue(game).isNotEmpty()) item {
             SpecialtyDesk(game, onApprove, onDeny, onAssign, onSeparate, onCounsel)
@@ -174,7 +178,7 @@ fun CorpsScreen(
                         Column(Modifier.weight(1f)) {
                             Text("${co.title} Company · ${co.nickname}", style = MaterialTheme.typography.titleSmall)
                             Text("\u201C${co.motto}\u201D", style = MaterialTheme.typography.bodySmall, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)
-                            Text("Known for ${co.trait.title} (+${(Company.TRAIT_BONUS * 100).roundToInt()}%) · ${game.cadets.count { it.company == co }} cadets" +
+                            Text("Known for ${co.trait.title} (+${(Company.TRAIT_BONUS * 100).roundToInt()}%) · ${com.example.domain.ChainOfCommand.members(game, co).size} cadets" +
                                 if (wins.isNotEmpty()) " · Honor Company ${wins.joinToString { "Y$it" }}" else "",
                                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -184,6 +188,8 @@ fun CorpsScreen(
                         }
                     }
                 }
+                if (staff.isNotEmpty()) Text("Corps Staff: ${staff.mapNotNull { game.cadet(it)?.lastName }.joinToString(", ")}. They serve apart from the companies and rejoin one when they leave the staff.",
+                    style = MaterialTheme.typography.bodySmall, color = extra.brass, modifier = Modifier.padding(bottom = 4.dp))
                 Text("Intramural points come from each term's inspection, Field Day, exams and conduct. The year's leader is Honor Company. Tap a company for its photo.",
                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -236,7 +242,7 @@ private fun CadetRow(game: GameState, c: Cadet, billet: Billet?, onClick: () -> 
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(c.fullName, style = MaterialTheme.typography.titleSmall)
-                Text("${UniformRules.rankOf(game, c).title} · ${c.classYear.title} · ${c.company.title} ${Billet.squadName(c.squad)} Sqd", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("${UniformRules.rankOf(game, c).title} · ${c.classYear.title} · ${com.example.domain.ChainOfCommand.unitLabel(game, c)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 2.dp)) {
                     if (c.wavering != null) Pill("Wavering", extra.negative)
                     c.specialty?.let { Pill(it.short, specialtyInk(it)) }
@@ -281,7 +287,7 @@ private fun DossierDialog(game: GameState, c: Cadet, billet: Billet?, onMentor: 
                         Text(look.rank.title, style = MaterialTheme.typography.labelMedium, color = extra.brass)
                         Text(c.fullName, style = MaterialTheme.typography.headlineSmall)
                         Text("${c.classYear.formal} (${c.classYear.title})", style = MaterialTheme.typography.bodyMedium)
-                        Text("${c.company.title} Company · ${c.hometown}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("${if (c.id in com.example.domain.ChainOfCommand.staffIds(game.academy)) "Corps Staff" else "${c.company.title} Company"} · ${c.hometown}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         billet?.let { Text(it.title, style = MaterialTheme.typography.labelMedium, color = extra.brass) }
                     }
                 }
@@ -507,6 +513,37 @@ private fun SpecialtyDesk(
             confirmButton = { TextButton(onClick = { onSeparate(c.id); separating = null }) { Text("Separate") } },
             dismissButton = { TextButton(onClick = { separating = null }) { Text("Keep him") } }
         )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LeadershipDesk(game: GameState, onSettle: (Int, com.example.domain.model.BilletVerdict) -> Unit) {
+    val extra = LocalAcademyColors.current
+    val list = game.academy.billetReviews
+    StoneCard(title = "Leadership Reviews", trailing = { Pill("${list.size}", extra.warning) }) {
+        Text("Cadets in leadership positions who have slipped. The Commandant's staff gives its advice; the call is yours. " +
+            "A warning costs him morale but sharpens his discipline. Relieving him opens the billet.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        list.forEachIndexed { i, r ->
+            val c = game.cadet(r.cadetId) ?: return@forEachIndexed
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CadetPortrait(c, CadetLook.of(game, c), 44.dp, framed = false)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(c.fullName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                    Text("${r.billet.title} · ${r.cause.title}: ${r.reason}", style = MaterialTheme.typography.bodySmall, color = extra.warning)
+                    Text("Staff advice: ${r.advice.title.lowercase()}.", style = MaterialTheme.typography.labelSmall, color = extra.brass)
+                }
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                com.example.domain.model.BilletVerdict.entries.forEach { v ->
+                    if (v == r.advice) androidx.compose.material3.FilledTonalButton(onClick = { onSettle(i, v) }) { Text(v.title) }
+                    else OutlinedButton(onClick = { onSettle(i, v) }) { Text(v.title) }
+                }
+            }
+        }
     }
 }
 

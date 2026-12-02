@@ -115,11 +115,24 @@ fun AcademyApp(vm: AcademyViewModel) {
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                // Badges: how many things on each tab need a decision
+                val due = mapOf(
+                    Tab.COMMAND to (if (game.academy.pendingDilemmaId != null) 1 else 0),
+                    Tab.CORPS to game.academy.billetReviews.size +
+                        com.example.domain.AttritionRules.wavering(game).count { it.counseledTurn != game.academy.turn } +
+                        com.example.domain.SpecialtyRules.pending(game).size + com.example.domain.SpecialtyRules.overdue(game).size,
+                    Tab.REGALIA to game.academy.reviews.size + (if (com.example.domain.AwardRules.boardInSession(game.academy)) 1 else 0)
+                )
                 Tab.entries.forEach { t ->
+                    val n = due[t] ?: 0
                     NavigationBarItem(
                         selected = tab == t,
                         onClick = { tab = t },
-                        icon = { Icon(t.icon, contentDescription = null) },
+                        icon = {
+                            androidx.compose.material3.BadgedBox(badge = { if (n > 0) androidx.compose.material3.Badge { Text(if (n > 9) "9+" else "$n") } }) {
+                                Icon(t.icon, contentDescription = if (n > 0) "${t.title}, $n waiting" else null)
+                            }
+                        },
                         label = { Text(t.title) },
                         colors = NavigationBarItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.primaryContainer)
                     )
@@ -148,7 +161,8 @@ fun AcademyApp(vm: AcademyViewModel) {
             Tab.ACADEMICS -> AcademicsScreen(game, padding, onSetHours = vm::setHours, onSetRigor = vm::setRigor)
             Tab.CORPS -> CorpsScreen(game, padding, onMentor = vm::mentor, onAppoint = vm::appoint, onVacate = vm::vacate,
                 onApprove = vm::approveSpecialty, onDeny = vm::denySpecialty, onAssign = vm::assignSpecialty, onSeparate = vm::separate, onCounsel = vm::counsel,
-                onTalkWavering = vm::talkWavering, onLighten = vm::lightenLoad, onGrantDenied = vm::grantDenied)
+                onTalkWavering = vm::talkWavering, onLighten = vm::lightenLoad, onGrantDenied = vm::grantDenied,
+                onSettleBilletReview = vm::settleBilletReview)
             Tab.REGALIA -> RegaliaScreen(
                 game, padding, regaliaPage, onPage = { regaliaPage = it },
                 onUniform = vm::setUniform, onConfer = vm::confer, onSettleReview = vm::settleReview, onAdjourn = vm::adjournBoard

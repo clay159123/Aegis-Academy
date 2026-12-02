@@ -207,6 +207,15 @@ class ScreenshotTest {
             }
         }
     }
+    @Test fun leadershipDesk() {
+        val s0 = newAcademy(42)
+        val r = listOf(
+            com.example.domain.model.BilletReview(s0.academy.billets.getValue(com.example.domain.model.Billet.B_1SG), com.example.domain.model.Billet.B_1SG, com.example.domain.model.BilletLapse.CONDUCT, "7 demerits this term", com.example.domain.model.BilletVerdict.WARN),
+            com.example.domain.model.BilletReview(s0.academy.billets.getValue(com.example.domain.model.Billet.D_XO), com.example.domain.model.Billet.D_XO, com.example.domain.model.BilletLapse.ACADEMIC, "placed on academic probation", com.example.domain.model.BilletVerdict.RELIEVE)
+        )
+        val s = s0.copy(academy = s0.academy.copy(billetReviews = r))
+        shoot("leadership") { CorpsScreen(s, PaddingValues(), { _, _ -> }, { _, _ -> }, {}) }
+    }
     @Test fun guidons() {
         val s = newAcademy(42).let { it.copy(academy = it.academy.copy(streamers = mapOf(com.example.domain.model.Company.ALPHA to listOf(1, 2, 3), com.example.domain.model.Company.CHARLIE to listOf(4)))) }
         shoot("guidons") {

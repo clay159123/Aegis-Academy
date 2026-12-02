@@ -88,7 +88,8 @@ class AcademyRepository(private val dao: AcademyDao) {
             campusCsv = academy.campus.entries.joinToString(";") { "${it.key.name}=${it.value}" },
             classSizesCsv = academy.classSizes.entries.joinToString(";") { "${it.key}=${it.value}" },
             projectsCsv = academy.projects.joinToString(";") { "${it.building.name}=${it.toTier}:${it.weeksLeft}" },
-            reviewsText = academy.reviews.joinToString("\n") { "${it.cadetId}|${it.award.name}|${it.reason.replace("\n", " ").replace("|", "/")}" }
+            reviewsText = academy.reviews.joinToString("\n") { "${it.cadetId}|${it.award.name}|${it.reason.replace("\n", " ").replace("|", "/")}" },
+            billetReviewsText = academy.billetReviews.joinToString("\n") { "${it.cadetId}|${it.billet.name}|${it.cause.name}|${it.advice.name}|${it.reason.replace("\n", " ").replace("|", "/")}" }
         )
 
         fun AcademyEntity.toModel() = AcademyState(
@@ -126,6 +127,13 @@ class AcademyRepository(private val dao: AcademyDao) {
                 val p = line.split("|")
                 val award = Award.entries.firstOrNull { it.name == p.getOrNull(1) } ?: return@mapNotNull null
                 AwardReview(p[0], award, p.getOrNull(2) ?: "")
+            },
+            billetReviews = billetReviewsText.split("\n").mapNotNull { line ->
+                val p = line.split("|")
+                val billet = com.example.domain.model.Billet.entries.firstOrNull { it.name == p.getOrNull(1) } ?: return@mapNotNull null
+                val cause = com.example.domain.model.BilletLapse.entries.firstOrNull { it.name == p.getOrNull(2) } ?: return@mapNotNull null
+                val advice = com.example.domain.model.BilletVerdict.entries.firstOrNull { it.name == p.getOrNull(3) } ?: return@mapNotNull null
+                com.example.domain.model.BilletReview(p[0], billet, cause, p.getOrNull(4) ?: "", advice)
             }
         )
 

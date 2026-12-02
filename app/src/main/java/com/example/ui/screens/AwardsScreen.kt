@@ -102,11 +102,14 @@ fun AwardsScreen(
                         Column(Modifier.weight(1f)) {
                             Text(c.fullName, style = MaterialTheme.typography.titleSmall)
                             Text("${r.award.title}: ${r.reason}", style = MaterialTheme.typography.bodySmall, color = extra.warning)
+                            val revoke = AwardRules.adviseRevoke(c, r)
+                            Text(if (revoke) "Staff advice: revoke." else "Staff advice: let it stand. A first slip.", style = MaterialTheme.typography.labelSmall, color = extra.brass)
                         }
                     }
+                    val revoke = AwardRules.adviseRevoke(c, r)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
-                        FilledTonalButton(onClick = { onSettleReview(i, true) }) { Text("Revoke") }
-                        OutlinedButton(onClick = { onSettleReview(i, false) }) { Text("Let it stand") }
+                        if (revoke) FilledTonalButton(onClick = { onSettleReview(i, true) }) { Text("Revoke") } else OutlinedButton(onClick = { onSettleReview(i, true) }) { Text("Revoke") }
+                        if (!revoke) FilledTonalButton(onClick = { onSettleReview(i, false) }) { Text("Let it stand") } else OutlinedButton(onClick = { onSettleReview(i, false) }) { Text("Let it stand") }
                     }
                 }
             }
@@ -194,7 +197,7 @@ private fun BoardCard(game: GameState, award: Award, inSession: Boolean, onConfe
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(c.fullName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                    Text("${c.classYear.title} · ${c.company.title} · ${standing(award, c)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("${c.classYear.title} · ${com.example.domain.ChainOfCommand.unitLabel(game, c)} · ${standing(award, c)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (inSession) FilledTonalButton(onClick = { onConfer(award, c.id) }, enabled = left > 0) { Text("Confer") }
             }

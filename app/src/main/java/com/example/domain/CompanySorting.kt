@@ -44,7 +44,8 @@ object CompanySorting {
         }
         var cadets = state.cadets.map { c -> placement[c.id]?.let { c.copy(company = it) } ?: c }
         // Squads: plebes fill the smaller squad of their company
-        val upper = cadets.filter { it.classYear != ClassYear.PLEBE }
+        val staff = ChainOfCommand.staffIds(state.academy)
+        val upper = cadets.filter { it.classYear != ClassYear.PLEBE && it.id !in staff }
         val placed = mutableListOf<Cadet>()
         cadets.filter { it.classYear == ClassYear.PLEBE }.forEach { p ->
             val pool = upper + placed

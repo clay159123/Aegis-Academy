@@ -115,9 +115,10 @@ object AwardRules {
                 s.cadets.filter { it.tactics >= 58 - ease && it.fitness >= 55 - ease && !it.holds(Award.FIELD_DOCTRINE) }.forEach { give(it, Award.FIELD_DOCTRINE) }
             }
             // Honor Company: the year's intramural champion, with a streamer for its guidon
-            val best: Company? = Intramurals.leader(s.academy, s.cadets)
+            val staff = ChainOfCommand.staffIds(s.academy)
+            val best: Company? = Intramurals.leader(s.academy, s.cadets.filter { it.id !in staff })
             if (best != null) {
-                s.cadets.filter { it.company == best && !it.holds(Award.HONOR_COMPANY) }.forEach { give(it, Award.HONOR_COMPANY) }
+                s.cadets.filter { it.company == best && it.id !in staff && !it.holds(Award.HONOR_COMPANY) }.forEach { give(it, Award.HONOR_COMPANY) }
                 s = s.copy(academy = s.academy.copy(streamers = s.academy.streamers + (best to ((s.academy.streamers[best] ?: emptyList()) + s.academy.year))))
                 val line = ReportLine(ReportTone.CEREMONY, "${best.title} Company, ${best.nickname}, won the intramural year with ${s.academy.companyPoints[best] ?: 0} points: named Honor Company for Year ${s.academy.year}, a new streamer for its guidon.")
                 return AutoResult(s, summarize(given, exclude = setOf(Award.HONOR_COMPANY)) + line)
@@ -166,6 +167,10 @@ object AwardRules {
         val ids = state.cadets.map { it.id }.toSet()
         return state.copy(academy = state.academy.copy(reviews = state.academy.reviews.filter { it.cadetId in ids }))
     }
+
+    /** The staff's advice on a conduct review: revoke for a serious lapse, let a first slip stand. */
+    fun adviseRevoke(c: Cadet, r: AwardReview): Boolean =
+        c.demerits >= REVIEW_DEMERITS + 2 || (r.award.review == ReviewCause.ACADEMIC && c.onProbation)
 
     const val REVOKE_HONOR = 2.0
     const val REVOKE_MORALE = 15.0

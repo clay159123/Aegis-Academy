@@ -1,5 +1,6 @@
 package com.example.domain
 
+import com.example.domain.model.AcademyState
 import com.example.domain.model.Attribute
 import com.example.domain.model.Award
 import com.example.domain.model.Billet
@@ -133,4 +134,69 @@ object ChainOfCommand {
 
     fun squadMembers(cadets: List<Cadet>, co: Company, squad: Int) = cadets.filter { it.company == co && it.squad == squad }
     fun classSizesAtStart() = mapOf(ClassYear.PLEBE to 31, ClassYear.YEARLING to 26, ClassYear.SECOND_CLASS to 23, ClassYear.FIRSTIE to 20)
+
+    // ---------- Corps Staff ----------
+
+    /** Cadets serving on Corps Staff: they stand apart from the companies while they serve. */
+    fun staffIds(a: AcademyState): Set<String> = a.billets.filterKeys { it.company == null }.values.toSet()
+
+    /** A company's own cadets, leaving out any serving on Corps Staff. */
+    fun members(state: GameState, co: Company): List<Cadet> {
+        val staff = staffIds(state.academy)
+        return state.cadets.filter { it.company == co && it.id !in staff }
+    }
+
+    /** How many cadets a company should hold before a returning cadet bumps a plebe. */
+    fun companyCapacity(state: GameState): Int {
+        val staff = staffIds(state.academy)
+        return kotlin.math.ceil(state.cadets.count { it.id !in staff } / 4.0).toInt() + 2
+    }
+
+    private fun smallerSquad(cadets: List<Cadet>, staff: Set<String>, co: Company, except: String): Int =
+        (1..2).minBy { s -> cadets.count { it.company == co && it.squad == s && it.id !in staff && it.id != except } }
+
+    /**
+     * Cadets who left Corps Staff between [before] and [after] rejoin a company: the one they hold a billet
+     * in, or else the one they fit best, with priority. A full company sends a plebe to his next-best company.
+     */
+    fun settle(before: GameState, after: GameState): Pair<GameState, List<String>> {
+        val leavers = staffIds(before.academy) - staffIds(after.academy)
+        var s = after
+        val notes = mutableListOf<String>()
+        leavers.forEach { id ->
+            val c = s.cadet(id) ?: return@forEach
+            val staff = staffIds(s.academy)
+            val held = s.academy.billets.entries.firstOrNull { it.value == id }?.key
+            if (held?.company != null) {
+                val sq = held.squad ?: smallerSquad(s.cadets, staff, held.company, id)
+                s = s.copy(cadets = s.cadets.map { if (it.id == id) it.copy(company = held.company, squad = sq) else it })
+                return@forEach
+            }
+            val best = Company.entries.maxBy { it.fit(c) }
+            val cap = companyCapacity(s)
+            fun size(co: Company) = s.cadets.count { it.company == co && it.id !in staff && it.id != id }
+            var cadets = s.cadets
+            if (size(best) >= cap) {
+                // Bump the plebe who loses least by moving to a company with room
+                val move = cadets.filter { it.company == best && it.classYear == ClassYear.PLEBE && it.id !in staff }
+                    .flatMap { p -> Company.entries.filter { it != best && size(it) < cap }.map { alt -> Triple(p, alt, best.fit(p) - alt.fit(p)) } }
+                    .minByOrNull { it.third }
+                if (move != null) {
+                    val (p, alt, _) = move
+                    val sq = smallerSquad(cadets, staff, alt, p.id)
+                    cadets = cadets.map { if (it.id == p.id) it.copy(company = alt, squad = sq) else it }
+                    notes += "${p.formalName} moved from ${best.title} to ${alt.title} Company to make room."
+                }
+            }
+            val sq = smallerSquad(cadets, staff, best, id)
+            cadets = cadets.map { if (it.id == id) it.copy(company = best, squad = sq) else it }
+            s = s.copy(cadets = cadets)
+            notes += "${c.formalName} left Corps Staff and joined ${best.title} Company, ${Billet.squadName(sq)} Squad."
+        }
+        return s to notes
+    }
+
+    /** Where a cadet serves: Corps Staff, or his company and squad. */
+    fun unitLabel(state: GameState, c: Cadet): String =
+        if (c.id in staffIds(state.academy)) "Corps Staff" else "${c.company.title} ${Billet.squadName(c.squad)} Sqd"
 }

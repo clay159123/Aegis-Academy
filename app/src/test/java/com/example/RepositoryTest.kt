@@ -38,4 +38,17 @@ class RepositoryTest {
         assertEquals(last, repo.recentReports().first())
         db.close()
     }
+
+    @Test fun `billet reviews survive a save`() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(), AcademyDatabase::class.java)
+            .allowMainThreadQueries().build()
+        val repo = AcademyRepository(db.dao())
+        val s0 = newAcademy(5).appointed()
+        val (b, id) = s0.academy.billets.entries.first()
+        val s = s0.copy(academy = s0.academy.copy(billetReviews = listOf(com.example.domain.model.BilletReview(id, b,
+            com.example.domain.model.BilletLapse.CONDUCT, "7 demerits this term", com.example.domain.model.BilletVerdict.WARN))))
+        repo.save(s, stepWeek(s).report)
+        assertEquals(s.academy.billetReviews, repo.loadOrCreate().academy.billetReviews)
+        db.close()
+    }
 }

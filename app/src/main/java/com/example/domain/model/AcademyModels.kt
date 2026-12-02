@@ -281,6 +281,8 @@ data class AcademyState(
     val boardAdjourned: Boolean = false,
     /** Awards called into question, awaiting the Commandant's decision. */
     val reviews: List<AwardReview> = emptyList(),
+    /** Billet holders flagged for review: keep, warn or relieve. */
+    val billetReviews: List<BilletReview> = emptyList(),
     /** Building tiers that differ from where they started (see [Building.startTier]). */
     val campus: Map<Building, Int> = emptyMap(),
     val projects: List<Project> = emptyList(),
@@ -341,3 +343,12 @@ data class GameState(
     val corpsFatigue: Double get() = if (cadets.isEmpty()) 0.0 else cadets.sumOf { it.fatigue } / cadets.size
     fun cadet(id: String?): Cadet? = id?.let { i -> cadets.firstOrNull { it.id == i } }
 }
+
+
+/** Why a billet holder is under review. */
+enum class BilletLapse(val title: String) { CONDUCT("Conduct"), ACADEMIC("Academics"), PERFORMANCE("Performance") }
+
+/** What the Commandant's staff advises for a billet review. */
+enum class BilletVerdict(val title: String) { KEEP("Keep him"), WARN("Warn him"), RELIEVE("Relieve him") }
+
+data class BilletReview(val cadetId: String, val billet: Billet, val cause: BilletLapse, val reason: String, val advice: BilletVerdict)
