@@ -128,9 +128,9 @@ class ScreenshotTest {
         val s = newAcademy(42)
         val m = com.example.domain.model.UniformConfig()
         val looks = listOf(
-            m.copy(headgear = com.example.domain.model.Headgear.KEPI, coat = com.example.domain.model.CoatColor.GRANITE, trim = com.example.domain.model.TrimColor.CRIMSON, trousers = com.example.domain.model.Trousers.GRAY_CRIMSON_STRIPE),
-            m.copy(headgear = com.example.domain.model.Headgear.PEAKED_CAP, coat = com.example.domain.model.CoatColor.MIDNIGHT, trim = com.example.domain.model.TrimColor.BRASS, buttons = com.example.domain.model.ButtonStyle.AEGIS_CREST, trousers = com.example.domain.model.Trousers.WHITE),
-            m.copy(buttons = com.example.domain.model.ButtonStyle.SILVER, belts = com.example.domain.model.Belts.BLACK_LEATHER),
+            m.everyone { it.copy(headgear = com.example.domain.model.Headgear.KEPI, coat = com.example.domain.model.CoatColor.GRANITE, trim = com.example.domain.model.TrimColor.CRIMSON, trousers = com.example.domain.model.Trousers.GRAY_CRIMSON_STRIPE) },
+            m.everyone { it.copy(headgear = com.example.domain.model.Headgear.HERITAGE_SHAKO, coat = com.example.domain.model.CoatColor.HERITAGE_GRAY, buttons = com.example.domain.model.ButtonStyle.FOUNDERS, trousers = com.example.domain.model.Trousers.WHITE) },
+            m.everyone { it.copy(buttons = com.example.domain.model.ButtonStyle.SILVER, belts = com.example.domain.model.Belts.BLACK_LEATHER, headgear = com.example.domain.model.Headgear.SHAKO) },
         )
         shoot("variants") {
             androidx.compose.foundation.layout.FlowRow {
@@ -215,6 +215,43 @@ class ScreenshotTest {
         )
         val s = s0.copy(academy = s0.academy.copy(billetReviews = r))
         shoot("leadership") { CorpsScreen(s, PaddingValues(), { _, _ -> }, { _, _ -> }, {}) }
+    }
+    @Test fun officerInsignia() {
+        val s = newAcademy(42)
+        val ranks = listOf(com.example.domain.model.CadetRank.LIEUTENANT, com.example.domain.model.CadetRank.FIRST_LIEUTENANT, com.example.domain.model.CadetRank.CAPTAIN, com.example.domain.model.CadetRank.MAJOR, com.example.domain.model.CadetRank.FIRST_CAPTAIN)
+        shoot("officer_insignia") {
+            androidx.compose.foundation.layout.Column {
+                com.example.domain.model.OfficerInsignia.entries.forEach { style ->
+                    androidx.compose.material3.Text(style.title)
+                    androidx.compose.foundation.layout.Row {
+                        ranks.forEach { r ->
+                            androidx.compose.foundation.layout.Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                                com.example.ui.components.CadetFigure(s.cadets[2], com.example.ui.components.CadetLook(s.uniform, r, company = com.example.domain.model.Company.BRAVO,
+                                    corpsStaff = r.ordinal >= com.example.domain.model.CadetRank.MAJOR.ordinal, commander = false, officerInsignia = style), androidx.compose.ui.unit.Dp(112f))
+                                androidx.compose.material3.Text(r.short)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    @Test fun officerHashmarks() {
+        val s = newAcademy(42)
+        val firstie = s.cadets.first { it.classYear == com.example.domain.model.ClassYear.FIRSTIE }
+        shoot("officer_hashmarks") {
+            androidx.compose.foundation.layout.Column {
+                listOf(true to "Hashmarks moved up the forearm", false to "No hashmarks on officers").forEach { (marks, label) ->
+                    androidx.compose.material3.Text(label)
+                    androidx.compose.foundation.layout.Row {
+                        listOf(com.example.domain.model.CadetRank.LIEUTENANT, com.example.domain.model.CadetRank.CAPTAIN, com.example.domain.model.CadetRank.FIRST_CAPTAIN).forEach { r ->
+                            com.example.ui.components.CadetFigure(firstie, com.example.ui.components.CadetLook(s.uniform, r, company = com.example.domain.model.Company.BRAVO,
+                                corpsStaff = r == com.example.domain.model.CadetRank.FIRST_CAPTAIN, officerInsignia = com.example.domain.model.OfficerInsignia.CUFF_BRAID, officerHashmarks = marks), androidx.compose.ui.unit.Dp(190f))
+                        }
+                    }
+                }
+            }
+        }
     }
     @Test fun guidons() {
         val s = newAcademy(42).let { it.copy(academy = it.academy.copy(streamers = mapOf(com.example.domain.model.Company.ALPHA to listOf(1, 2, 3), com.example.domain.model.Company.CHARLIE to listOf(4)))) }

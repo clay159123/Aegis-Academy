@@ -58,9 +58,9 @@ class CampusRulesTest {
 
     @Test fun `the Quartermaster gates premium uniform options`() {
         val s = rich()
-        assertTrue(AcademyActions.setUniform(s, s.uniform.copy(coat = CoatColor.GRANITE)) is Outcome.Refused)
+        assertTrue(AcademyActions.setUniform(s, s.uniform.everyone { it.copy(coat = CoatColor.GRANITE) }) is Outcome.Refused)
         val qm2 = s.copy(academy = s.academy.copy(campus = mapOf(Building.QUARTERMASTER to 2)))
-        assertTrue(AcademyActions.setUniform(qm2, qm2.uniform.copy(coat = CoatColor.GRANITE)) is Outcome.Ok)
+        assertTrue(AcademyActions.setUniform(qm2, qm2.uniform.everyone { it.copy(coat = CoatColor.GRANITE) }) is Outcome.Ok)
         assertTrue(AcademySimulationEngine.ledger(qm2).uniforms < AcademySimulationEngine.ledger(s).uniforms)
     }
 
@@ -107,15 +107,15 @@ class CampusRulesTest {
 
     @Test fun `the starting uniform is legal and the shako, digital camo and sabres are earned`() {
         val s = rich()
-        assertNull(com.example.domain.UniformRules.lockedItem(s.uniform, 1))
+        assertNull(com.example.domain.UniformRules.lockedItem(s.uniform, 1, 0))
         assertEquals(1.0, com.example.domain.UniformRules.fieldKitMultiplier(s.uniform), 1e-9)
-        assertTrue(AcademyActions.setUniform(s, s.uniform.copy(headgear = com.example.domain.model.Headgear.SHAKO)) is Outcome.Refused)
+        assertTrue(AcademyActions.setUniform(s, s.uniform.everyone { it.copy(headgear = com.example.domain.model.Headgear.SHAKO) }) is Outcome.Refused)
         assertTrue(AcademyActions.setUniform(s, s.uniform.copy(fieldPattern = com.example.domain.model.FieldPattern.AEGIS_DIGITAL)) is Outcome.Refused)
-        val withSabres = s.uniform.copy(ranks = s.uniform.ranks + (com.example.domain.model.CadetRank.CAPTAIN.group to s.uniform.regalia(com.example.domain.model.CadetRank.CAPTAIN).copy(sabre = true)))
+        val withSabres = s.uniform.withRegalia(com.example.domain.model.CadetRank.CAPTAIN.group, s.uniform.regalia(com.example.domain.model.CadetRank.CAPTAIN).copy(sabre = true))
         assertTrue(AcademyActions.setUniform(s, withSabres) is Outcome.Refused)
         val qm2 = s.copy(academy = s.academy.copy(campus = mapOf(Building.QUARTERMASTER to 2)))
         assertTrue(AcademyActions.setUniform(qm2, withSabres) is Outcome.Ok)
         val qm3 = s.copy(academy = s.academy.copy(campus = mapOf(Building.QUARTERMASTER to 3)))
-        assertTrue(AcademyActions.setUniform(qm3, qm3.uniform.copy(headgear = com.example.domain.model.Headgear.SHAKO)) is Outcome.Ok)
+        assertTrue(AcademyActions.setUniform(qm3, qm3.uniform.everyone { it.copy(headgear = com.example.domain.model.Headgear.SHAKO) }) is Outcome.Ok)
     }
 }

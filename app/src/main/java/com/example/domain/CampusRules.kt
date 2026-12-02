@@ -151,4 +151,5 @@ object CampusRules {
     fun uniformBillFactor(a: AcademyState): Double = when (tier(a, Building.QUARTERMASTER)) { 4 -> 0.7; 2, 3 -> 0.85; else -> 1.0 }
 
     fun qmTier(a: AcademyState): Int = tier(a, Building.QUARTERMASTER)
+    fun heritageTier(a: AcademyState): Int = tier(a, Building.HERITAGE_HALL)
 }

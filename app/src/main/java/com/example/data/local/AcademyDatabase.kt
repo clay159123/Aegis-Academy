@@ -176,7 +176,7 @@ interface AcademyDao {
 
 @Database(
     entities = [AcademyEntity::class, CadetEntity::class, AlumnusEntity::class, ReportEntity::class],
-    version = 16,
+    version = 17,
     exportSchema = false
 )
 abstract class AcademyDatabase : RoomDatabase() {

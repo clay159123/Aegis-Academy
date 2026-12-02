@@ -106,9 +106,9 @@ enum class Building(
     HERITAGE_HALL(
         "Heritage Hall", "Museum of the academy's honors", 0,
         listOf(
-            "The academy's story on display: Prestige +1 every four weeks.",
-            "Decorated graduates bring 50% more Prestige at Commissioning.",
-            "Prestige +1 every two weeks.",
+            "The academy's story on display: Prestige +1 every four weeks. Founders' Seal buttons.",
+            "Decorated graduates bring 50% more Prestige at Commissioning. Founders' Gray coat.",
+            "Prestige +1 every two weeks. Founders' Shako.",
             "Trophy hall: applicants are drawn from a stronger pool."
         )
     );
