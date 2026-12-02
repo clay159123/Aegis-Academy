@@ -344,6 +344,9 @@ data class AcademyState(
     /** A ceremony to show the Superintendent now, and the most recent ones to look back on. */
     val pendingCeremony: Ceremony? = null,
     val ceremonies: List<Ceremony> = emptyList(),
+    /** The academy's officers, and those applying for posts this term. */
+    val staff: List<StaffMember> = emptyList(),
+    val applicants: List<StaffMember> = emptyList(),
     /** How many plebes entered each class, keyed by the year that class graduates. */
     val classSizes: Map<Int, Int> = emptyMap()
 ) {

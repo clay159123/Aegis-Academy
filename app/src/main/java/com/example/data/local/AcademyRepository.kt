@@ -93,6 +93,8 @@ class AcademyRepository(private val dao: AcademyDao) {
             boardConferredCsv = academy.boardConferred.joinToString(","),
             pendingCeremonyText = CeremonyCodec.encode(academy.pendingCeremony),
             ceremoniesText = CeremonyCodec.encodeAll(academy.ceremonies),
+            staffText = StaffCodec.encode(academy.staff),
+            applicantsText = StaffCodec.encode(academy.applicants),
             recentInboxCsv = academy.recentInbox.joinToString(","),
             campusCsv = academy.campus.entries.joinToString(";") { "${it.key.name}=${it.value}" },
             classSizesCsv = academy.classSizes.entries.joinToString(";") { "${it.key}=${it.value}" },
@@ -129,6 +131,8 @@ class AcademyRepository(private val dao: AcademyDao) {
             boardConferred = boardConferredCsv.split(",").filter { it.isNotBlank() },
             pendingCeremony = CeremonyCodec.decode(pendingCeremonyText),
             ceremonies = CeremonyCodec.decodeAll(ceremoniesText),
+            staff = StaffCodec.decode(staffText),
+            applicants = StaffCodec.decode(applicantsText),
             calendar = calendarCsv.split(";").mapNotNull { e ->
                 val p = e.split("@")
                 val type = com.example.domain.model.EventType.entries.firstOrNull { it.name == p.getOrNull(0) } ?: return@mapNotNull null

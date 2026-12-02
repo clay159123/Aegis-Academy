@@ -75,8 +75,10 @@ object CadetFace {
     }
 
     /** Draws ears, head, hair and face inside [box]. When [covered], only the hair below a cap shows. */
-    fun DrawScope.drawHead(box: Rect, c: Cadet, skin: Color, shadow: Color, covered: Boolean) {
-        val t = traits(c)
+    fun DrawScope.drawHead(box: Rect, c: Cadet, skin: Color, shadow: Color, covered: Boolean, greying: Float = 0f) {
+        val base = traits(c)
+        // Older faces: hair and brows go grey toward [greying], and a few lines show
+        val t = if (greying > 0f) base.copy(hairColor = androidx.compose.ui.graphics.lerp(base.hairColor, Color(0xFFBEB9B1), greying)) else base
         val W = box.width; val H = box.height; val cx = box.center.x; val T = box.top
         fun x(f: Float) = cx + W * f
         fun y(f: Float) = T + H * f
@@ -167,6 +169,17 @@ object CadetFace {
                 drawCircle(line, radius = W * 0.014f, center = Offset(cx + W * 0.035f, noseBot))
             }
             else -> drawArc(line, 270f, 160f, false, Offset(cx - W * 0.02f, noseTop), Size(W * 0.06f, noseBot - noseTop), style = Stroke(W * 0.018f, cap = StrokeCap.Round))
+        }
+
+        // Years of service: lines at the eyes and beside the mouth
+        if (greying > 0.3f) {
+            val crease = line.copy(alpha = 0.35f)
+            for (s in listOf(-1f, 1f)) {
+                val ex = cx + s * (eyeDx + W * 0.075f)
+                drawLine(crease, Offset(ex, eyeY - H * 0.012f), Offset(ex + s * W * 0.035f, eyeY - H * 0.022f), strokeWidth = W * 0.01f, cap = StrokeCap.Round)
+                drawLine(crease, Offset(ex, eyeY + H * 0.008f), Offset(ex + s * W * 0.035f, eyeY + H * 0.016f), strokeWidth = W * 0.01f, cap = StrokeCap.Round)
+                drawLine(crease, Offset(cx + s * W * 0.085f, y(0.62f)), Offset(cx + s * W * 0.12f, y(0.74f)), strokeWidth = W * 0.012f, cap = StrokeCap.Round)
+            }
         }
 
         // Mouth follows morale

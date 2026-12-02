@@ -416,7 +416,7 @@ private fun InboxCard(game: GameState, onAnswer: (Int, Int) -> Unit) {
                     color = if (left <= 1) extra.warning else MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text(o.item.title, style = MaterialTheme.typography.titleMedium)
-            Text(o.item.body(game, o.cadet), style = MaterialTheme.typography.bodyMedium)
+            Text(o.body(game), style = MaterialTheme.typography.bodyMedium)
             val clash = if (o.item.invite != null) com.example.domain.Calendar.bookingAt(a, o.entry.arg) else null
             if (o.item.invite != null) Text("For week ${com.example.domain.Calendar.weekOf(a, o.entry.arg)} of this term.", style = MaterialTheme.typography.labelMedium, color = extra.brass)
             if (clash != null) Text("Week ${com.example.domain.Calendar.weekOf(a, o.entry.arg)} already has ${clash.type.title}. Cancel it on the calendar to accept this.",

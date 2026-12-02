@@ -199,3 +199,32 @@ private fun ProjectionCard(game: GameState, sp: Specialty?) {
         Text("Curriculum cost ${signed(-ledger.curriculum)} per week.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
+
+
+/** The Academics tab: the curriculum, or the faculty who teach it. */
+@Composable
+fun AcademicsTab(
+    game: GameState,
+    contentPadding: PaddingValues,
+    onSetCore: (Pillar, Int) -> Unit,
+    onSetTrack: (Specialty?, Pillar, Int) -> Unit,
+    onResetTrack: (Specialty?) -> Unit,
+    onSetRigor: (Rigor) -> Unit,
+    onHire: (String) -> Unit,
+    onDismissStaff: (String) -> Unit,
+    onToggleSeminar: (String) -> Unit
+) {
+    var faculty by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().padding(top = contentPadding.calculateTopPadding())) {
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(16.dp, 12.dp, 16.dp, 0.dp)) {
+            listOf(false to "Curriculum", true to "Faculty").forEachIndexed { i, (f, label) ->
+                SegmentedButton(selected = faculty == f, onClick = { faculty = f }, shape = SegmentedButtonDefaults.itemShape(i, 2)) { Text(label) }
+            }
+        }
+        androidx.compose.foundation.layout.Box(Modifier.weight(1f)) {
+            val inner = PaddingValues(bottom = contentPadding.calculateBottomPadding())
+            if (faculty) FacultyScreen(game, inner, onHire, onDismissStaff, onToggleSeminar)
+            else AcademicsScreen(game, inner, onSetCore, onSetTrack, onResetTrack, onSetRigor)
+        }
+    }
+}

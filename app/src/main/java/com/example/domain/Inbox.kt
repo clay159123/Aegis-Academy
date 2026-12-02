@@ -28,6 +28,8 @@ object Inbox {
         ALUMNI("Alumni Association"),
         AEGIS("Aegis Command"),
         INVITATION("Invitation"),
+        KESTREL("Kestrel Air Institute"),
+        STAFF("Your Staff"),
         PRESS("The Press"),
         FAMILY("A Cadet's Family"),
         CADETS("The Corps")
@@ -41,6 +43,8 @@ object Inbox {
         val available: (GameState, Cadet?) -> Boolean = { _, _ -> true },
         /** Accepting an invitation: puts its event on the calendar for the invited week. */
         val schedules: Boolean = false,
+        /** For an item about one of the staff: what this answer does to him. */
+        val applyStaff: ((GameState, com.example.domain.model.StaffMember) -> Pair<GameState, List<ReportLine>>)? = null,
         val apply: (GameState, Cadet?, Random) -> Pair<GameState, List<ReportLine>>
     )
 
@@ -59,10 +63,16 @@ object Inbox {
         /** An invitation: the event it asks the academy to, on a date a few weeks out. */
         val invite: com.example.domain.model.EventType? = null,
         /** Tied to a time of year or a condition (finals, an exhausted corps, an offender): likely when it applies. */
-        val timely: Boolean = false
+        val timely: Boolean = false,
+        /** An item about one of the staff (saved by his number in the entry's arg). */
+        val pickStaff: ((GameState, Random) -> com.example.domain.model.StaffMember?)? = null,
+        val staffBody: ((GameState, com.example.domain.model.StaffMember) -> String)? = null,
+        val staffLapse: ((GameState, com.example.domain.model.StaffMember) -> Pair<GameState, List<ReportLine>>)? = null
     )
 
-    data class Open(val entry: InboxEntry, val item: Item, val cadet: Cadet?)
+    data class Open(val entry: InboxEntry, val item: Item, val cadet: Cadet?, val staff: com.example.domain.model.StaffMember? = null) {
+        fun body(s: GameState): String = if (staff != null && item.staffBody != null) item.staffBody.invoke(s, staff) else item.body(s, cadet)
+    }
 
     const val MAX_OPEN = 5
     const val NO_REPEAT = 6
@@ -287,6 +297,51 @@ object Inbox {
             "Kestrel Air Institute invites a delegation of Firsties for a week of joint exercises. The academy pays its own travel.", acceptCost = 600),
         invitation("invite_gala", com.example.domain.model.EventType.CHARITY_GALA, "A Charity Gala",
             "You are invited to a charity gala in the capital. The academy's friends will be there, and their chequebooks.", acceptHours = 1),
+        // ---------- The staff ----------
+        Item(
+            id = "staff_offer",
+            from = Sender.KESTREL,
+            title = "An Offer from Kestrel",
+            pickStaff = { s, r -> s.academy.staff.filter { it.quality >= 4 && !it.retiring && s.academy.inbox.none { e -> e.key == "staff_offer" } }.randomOrNull(r) },
+            eligible = { s -> s.academy.staff.any { it.quality >= 4 && !it.retiring } },
+            body = { _, _ -> "" },
+            staffBody = { _, m -> "Kestrel Air Institute has offered ${m.formalName}, your ${m.role.title}, a post at a third more pay. He'd rather stay, he says, if the academy can match it." },
+            options = listOf(
+                Option("Match the offer", "His salary +30%", applyStaff = { s, m ->
+                    s.copy(academy = s.academy.copy(staff = s.academy.staff.map { if (it.id == m.id) it.copy(salary = (it.salary * 1.3).toInt()) else it })) to
+                        say(ReportTone.GOOD, "${m.formalName} stays. Kestrel will have to look elsewhere.")
+                }) { s, _, _ -> s to emptyList() },
+                Option("Let him go", "The post falls open", applyStaff = { s, m ->
+                    s.copy(academy = s.academy.copy(staff = s.academy.staff.filter { it.id != m.id })) to
+                        say(ReportTone.WARN, "${m.formalName} left for Kestrel. The ${m.role.title} post is open.")
+                }) { s, _, _ -> s to emptyList() }
+            ),
+            staffLapse = { s, m -> s.copy(academy = s.academy.copy(staff = s.academy.staff.filter { it.id != m.id })) to
+                say(ReportTone.WARN, "Without an answer, ${m.formalName} accepted Kestrel's offer. The ${m.role.title} post is open.") },
+            weight = { 1 }
+        ),
+        Item(
+            id = "staff_retire",
+            from = Sender.STAFF,
+            title = "Thinking of Retirement",
+            pickStaff = { s, r -> s.academy.staff.filter { it.yearsService >= StaffRules.RETIREMENT_YEARS && !it.retiring }.randomOrNull(r) },
+            eligible = { s -> s.academy.staff.any { it.yearsService >= StaffRules.RETIREMENT_YEARS && !it.retiring } },
+            body = { _, _ -> "" },
+            staffBody = { _, m -> "After ${m.yearsService} years in uniform, ${m.formalName}, your ${m.role.title}, plans to retire at the end of the academic year." },
+            options = listOf(
+                Option("Wish him well", "He retires at year's end", applyStaff = { s, m ->
+                    s.copy(academy = s.academy.copy(staff = s.academy.staff.map { if (it.id == m.id) it.copy(retiring = true) else it })) to
+                        say(ReportTone.NEUTRAL, "${m.formalName} will retire at the end of the year.")
+                }) { s, _, _ -> s to emptyList() },
+                Option("Ask him to stay a few more years", "His salary +20%", hours = 1, applyStaff = { s, m ->
+                    s.copy(academy = s.academy.copy(staff = s.academy.staff.map { if (it.id == m.id) it.copy(salary = (it.salary * 1.2).toInt(), yearsService = StaffRules.RETIREMENT_YEARS - 3) else it })) to
+                        say(ReportTone.GOOD, "${m.formalName} agreed to stay on.")
+                }) { s, _, _ -> s to emptyList() }
+            ),
+            staffLapse = { s, m -> s.copy(academy = s.academy.copy(staff = s.academy.staff.map { if (it.id == m.id) it.copy(retiring = true) else it })) to
+                say(ReportTone.NEUTRAL, "${m.formalName} will retire at the end of the year.") },
+            weight = { 1 }
+        ),
         // ---------- Families and cadets ----------
         Item(
             id = "parent_letter",
@@ -354,6 +409,10 @@ object Inbox {
         val item = byId(parts[0]) ?: return null
         val cadet = parts.getOrNull(1)?.let { s.cadet(it) }
         if (parts.size > 1 && cadet == null) return null
+        if (item.pickStaff != null) {
+            val staff = s.academy.staff.firstOrNull { it.id == "st${e.arg}" } ?: return null
+            return Open(e, item, null, staff)
+        }
         return Open(e, item, cadet)
     }
 
@@ -382,7 +441,7 @@ object Inbox {
             return AcademyActions.Outcome.Ok(paid, "${invite.title} accepted for week ${Calendar.weekOf(s.academy, e.arg)}.")
         }
         val rng = Random(s.academy.rngSeed xor (s.academy.turn.toLong() shl 20) xor e.key.hashCode().toLong())
-        val (next, lines) = opt.apply(paid, o.cadet, rng)
+        val (next, lines) = if (o.staff != null && opt.applyStaff != null) opt.applyStaff.invoke(paid, o.staff) else opt.apply(paid, o.cadet, rng)
         return AcademyActions.Outcome.Ok(next, lines.firstOrNull()?.text ?: "${o.item.title}: ${opt.label.lowercase()}.")
     }
 
@@ -398,7 +457,7 @@ object Inbox {
         s = s.copy(academy = s.academy.copy(inbox = kept))
         expired.forEach { e ->
             val o = decode(e, s) ?: return@forEach
-            val (n, l) = o.item.lapse(s, o.cadet)
+            val (n, l) = if (o.staff != null && o.item.staffLapse != null) o.item.staffLapse.invoke(s, o.staff) else o.item.lapse(s, o.cadet)
             s = n; lines += l
         }
         // Something timely (finals approaching, an exhausted corps, an offender) is likely to land when it applies
@@ -424,7 +483,10 @@ object Inbox {
             val item = pool.first { roll -= it.weight(s); roll < 0 }
             val cadet = item.pickCadet?.invoke(s, rng)
             if (item.pickCadet != null && cadet == null) return@repeat
-            val date = if (item.invite != null) Calendar.openWeek(s.academy, rng)?.let { Calendar.turnOf(s.academy, it) } ?: return@repeat else 0
+            val staff = item.pickStaff?.invoke(s, rng)
+            if (item.pickStaff != null && staff == null) return@repeat
+            val date = if (item.invite != null) Calendar.openWeek(s.academy, rng)?.let { Calendar.turnOf(s.academy, it) } ?: return@repeat
+                else staff?.id?.removePrefix("st")?.toIntOrNull() ?: 0
             val key = if (cadet != null) "${item.id}:${cadet.id}" else item.id
             s = s.copy(academy = s.academy.copy(
                 inbox = s.academy.inbox + InboxEntry(key, s.academy.turn + item.weeks - 1, date),
