@@ -91,13 +91,13 @@ object AttritionRules {
         val c = state.cadet(id) ?: return AcademyActions.Outcome.Refused("That cadet is no longer at the academy.")
         if (c.wavering == null) return AcademyActions.Outcome.Refused("${c.formalName} isn't thinking of leaving.")
         val a = state.academy
-        if (a.mentorshipsLeft <= 0) return AcademyActions.Outcome.Refused("No mentoring sessions left this week.")
+        if (a.officeHours <= 0) return AcademyActions.Outcome.Refused("No office hours left this week.")
         if (c.counseledTurn == a.turn) return AcademyActions.Outcome.Refused("You've already talked with ${c.formalName} this week.")
         val reached = Random(a.rngSeed xor (id.hashCode().toLong() shl 7) xor a.turn.toLong()).nextDouble() < talkChance(c)
         val next = state.update(id) {
             if (reached) it.copy(wavering = null, waverWeeks = 0, counseledTurn = a.turn, morale = (it.morale + TALK_MORALE).coerceAtMost(100.0))
             else it.copy(counseledTurn = a.turn)
-        }.let { it.copy(academy = it.academy.copy(mentorshipsLeft = a.mentorshipsLeft - 1)) }
+        }.let { it.copy(academy = it.academy.copy(officeHours = a.officeHours - 1)) }
         return AcademyActions.Outcome.Ok(next,
             if (reached) "You got through to ${c.formalName}. He'll stay." else "${c.formalName} listened, but he's still unsure.")
     }

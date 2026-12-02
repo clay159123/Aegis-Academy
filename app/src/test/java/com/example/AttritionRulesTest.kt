@@ -25,7 +25,7 @@ class AttritionRulesTest {
     @Test fun `talking uses a session, once a week, and either reaches him or not`() {
         val (s, id) = withWaverer(WaverReason.PRESSURE)
         val r = AcademyActions.talkWavering(s, id) as Outcome.Ok
-        assertEquals(s.academy.mentorshipsLeft - 1, r.state.academy.mentorshipsLeft)
+        assertEquals(s.academy.officeHours - 1, r.state.academy.officeHours)
         assertTrue(AcademyActions.talkWavering(r.state, id) is Outcome.Refused)
     }
 

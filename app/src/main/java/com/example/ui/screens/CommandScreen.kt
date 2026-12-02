@@ -73,7 +73,8 @@ fun CommandScreen(
     onTesting: (Boolean) -> Unit = {},
     onGrantTreasury: () -> Unit = {},
     onGrantPrestige: () -> Unit = {},
-    onGrantHonor: () -> Unit = {}
+    onGrantHonor: () -> Unit = {},
+    onAnswerInbox: (Int, Int) -> Unit = { _, _ -> }
 ) {
     val a = game.academy
     val extra = LocalAcademyColors.current
@@ -122,6 +123,7 @@ fun CommandScreen(
                     }
                 }
             }
+            item { InboxCard(game, onAnswerInbox) }
             // Cadets you've already talked with this week drop off; the card goes once you've seen them all
             val waverers = com.example.domain.AttritionRules.wavering(game).count { it.counseledTurn != a.turn }
             if (waverers > 0) item {
@@ -368,4 +370,48 @@ fun BriefingDialog(report: WeeklyReport, onDismiss: () -> Unit) {
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Dismissed") } }
     )
+}
+
+
+/** The Superintendent's inbox: this week's requests and reports, each answered with one tap. */
+@Composable
+private fun InboxCard(game: GameState, onAnswer: (Int, Int) -> Unit) {
+    val a = game.academy
+    val extra = LocalAcademyColors.current
+    val items = com.example.domain.Inbox.open(game)
+    StoneCard(title = "Inbox", trailing = { Pill("${a.officeHours} office ${if (a.officeHours == 1) "hour" else "hours"} left", extra.brass) }) {
+        if (items.isEmpty()) {
+            Text("Nothing waiting. New letters and requests arrive each week.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            return@StoneCard
+        }
+        Text("Office hours are your time this week: mentoring, talking with cadets and some replies here all take an hour. Unanswered items expire.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        items.forEach { o ->
+            val index = a.inbox.indexOf(o.entry)
+            androidx.compose.material3.HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            val left = com.example.domain.Inbox.weeksLeft(o.entry, a)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(o.item.from.title.uppercase(), style = MaterialTheme.typography.labelSmall, color = extra.brass, modifier = Modifier.weight(1f))
+                Text(if (left <= 1) "Expires this week" else "$left weeks left", style = MaterialTheme.typography.labelSmall,
+                    color = if (left <= 1) extra.warning else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text(o.item.title, style = MaterialTheme.typography.titleMedium)
+            Text(o.item.body(game, o.cadet), style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(6.dp))
+            o.item.options.forEachIndexed { i, opt ->
+                if (!opt.available(game, o.cadet)) return@forEachIndexed
+                val enabled = opt.hours <= a.officeHours && opt.cost <= a.treasury
+                OutlinedButton(onClick = { onAnswer(index, i) }, enabled = enabled, modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp).heightIn(min = 48.dp)) {
+                    Column(Modifier.fillMaxWidth()) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(opt.label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                            if (opt.hours > 0) Text("${opt.hours} hr", style = MaterialTheme.typography.labelLarge, color = extra.brass, modifier = Modifier.padding(start = 6.dp))
+                            if (opt.cost > 0) Text("−${money(opt.cost)}", style = MonoStyle, modifier = Modifier.padding(start = 6.dp))
+                        }
+                        Text(opt.preview, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+    }
 }

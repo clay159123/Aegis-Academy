@@ -106,14 +106,14 @@ object SpecialtyRules {
         val asked = c.declared ?: return AcademyActions.Outcome.Refused("He has no declaration to discuss.")
         if (toward == asked) return AcademyActions.Outcome.Refused("He already asks for ${asked.title}.")
         val a = state.academy
-        if (a.mentorshipsLeft <= 0) return AcademyActions.Outcome.Refused("No mentoring sessions left this week.")
+        if (a.officeHours <= 0) return AcademyActions.Outcome.Refused("No office hours left this week.")
         if (c.counseledTurn == a.turn) return AcademyActions.Outcome.Refused("You've already talked with ${c.formalName} this week.")
         val roll = Random(a.rngSeed xor id.hashCode().toLong() xor (a.turn.toLong() shl 20)).nextDouble()
         val agreed = roll < persuadeChance(c, toward)
         val next = state.update(id) {
             if (agreed) it.copy(declared = toward, counseledTurn = a.turn, morale = (it.morale + COUNSEL_AGREE_MORALE).coerceAtMost(100.0))
             else it.copy(counseledTurn = a.turn, morale = (it.morale - COUNSEL_REFUSE_MORALE).coerceAtLeast(0.0))
-        }.let { it.copy(academy = it.academy.copy(mentorshipsLeft = a.mentorshipsLeft - 1)) }
+        }.let { it.copy(academy = it.academy.copy(officeHours = a.officeHours - 1)) }
         return AcademyActions.Outcome.Ok(
             next,
             if (agreed) "${c.formalName} took your advice and now requests ${toward.title}."

@@ -117,7 +117,7 @@ fun AcademyApp(vm: AcademyViewModel) {
             NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                 // Badges: how many things on each tab need a decision
                 val due = mapOf(
-                    Tab.COMMAND to (if (game.academy.pendingDilemmaId != null) 1 else 0),
+                    Tab.COMMAND to (if (game.academy.pendingDilemmaId != null) 1 else 0) + game.academy.inbox.size,
                     Tab.CORPS to game.academy.billetReviews.size +
                         com.example.domain.AttritionRules.wavering(game).count { it.counseledTurn != game.academy.turn } +
                         com.example.domain.SpecialtyRules.pending(game).size + com.example.domain.SpecialtyRules.overdue(game).size,
@@ -155,7 +155,8 @@ fun AcademyApp(vm: AcademyViewModel) {
                 onTesting = vm::setTesting,
                 onGrantTreasury = vm::grantTreasury,
                 onGrantPrestige = vm::grantPrestige,
-                onGrantHonor = vm::grantHonor
+                onGrantHonor = vm::grantHonor,
+                onAnswerInbox = vm::answerInbox
             )
             Tab.CAMPUS -> CampusScreen(game, padding, onBuild = vm::build, onRush = vm::rush)
             Tab.ACADEMICS -> AcademicsScreen(game, padding, onSetHours = vm::setHours, onSetRigor = vm::setRigor)

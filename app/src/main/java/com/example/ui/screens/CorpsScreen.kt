@@ -131,7 +131,7 @@ fun CorpsScreen(
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("CORPS OF CADETS", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
-                Pill("Mentoring ${game.academy.mentorshipsLeft} left", extra.brass)
+                Pill("Office hours ${game.academy.officeHours} left", extra.brass)
             }
         }
         if (game.academy.billetReviews.isNotEmpty()) item { LeadershipDesk(game, onSettleBilletReview) }
@@ -266,7 +266,7 @@ private fun CadetRow(game: GameState, c: Cadet, billet: Billet?, onClick: () -> 
 private fun DossierDialog(game: GameState, c: Cadet, billet: Billet?, onMentor: (Attribute) -> Unit, onDismiss: () -> Unit) {
     val extra = LocalAcademyColors.current
     val mentoredNow = c.lastMentoredTurn == game.academy.turn
-    val canMentor = game.academy.mentorshipsLeft > 0 && !mentoredNow
+    val canMentor = game.academy.officeHours > 0 && !mentoredNow
     var mode by remember { mutableStateOf(UniformMode.PARADE) }
     val look = CadetLook.of(game, c, mode)
     AlertDialog(
@@ -346,8 +346,8 @@ private fun DossierDialog(game: GameState, c: Cadet, billet: Billet?, onMentor: 
                 Text(
                     when {
                         mentoredNow -> "Already mentored this week."
-                        game.academy.mentorshipsLeft == 0 -> "No sessions left this week."
-                        else -> "One-on-one session: a boost to one attribute and +${AcademyActions.MENTOR_MORALE.roundToInt()} morale."
+                        game.academy.officeHours == 0 -> "No office hours left this week."
+                        else -> "One office hour: a boost to one attribute and +${AcademyActions.MENTOR_MORALE.roundToInt()} morale."
                     },
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -437,7 +437,7 @@ private fun SpecialtyDesk(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 androidx.compose.material3.FilledTonalButton(onClick = { onApprove(c.id) }) { Text("Approve") }
                 OutlinedButton(onClick = { onDeny(c.id) }) { Text("Deny") }
-                TextButton(onClick = { talking = c }, enabled = !talkedThisWeek && game.academy.mentorshipsLeft > 0) {
+                TextButton(onClick = { talking = c }, enabled = !talkedThisWeek && game.academy.officeHours > 0) {
                     Text(if (talkedThisWeek) "Talked this week" else "Talk with him")
                 }
             }
@@ -469,7 +469,7 @@ private fun SpecialtyDesk(
             title = { Text("Talk with ${c.formalName}") },
             text = { com.example.ui.components.KeepBarsHidden(); 
                 Column {
-                    Text("He requests ${asked?.title}. Steer him toward another specialty? This uses one of this week's mentoring sessions (${game.academy.mentorshipsLeft} left).",
+                    Text("He requests ${asked?.title}. Steer him toward another specialty? This takes an hour of your office hours (${game.academy.officeHours} left).",
                         style = MaterialTheme.typography.bodySmall)
                     Spacer(Modifier.height(8.dp))
                     com.example.domain.model.Specialty.entries.filter { it != asked }.sortedByDescending { it.fit(c) }.forEach { sp ->
@@ -571,7 +571,7 @@ private fun WaveringDesk(game: GameState, onTalk: (String) -> Unit, onLighten: (
             val talked = c.counseledTurn == game.academy.turn
             val chance = (com.example.domain.AttritionRules.talkChance(c) * 100).roundToInt()
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                androidx.compose.material3.FilledTonalButton(onClick = { onTalk(c.id) }, enabled = !talked && game.academy.mentorshipsLeft > 0) {
+                androidx.compose.material3.FilledTonalButton(onClick = { onTalk(c.id) }, enabled = !talked && game.academy.officeHours > 0) {
                     Text(if (talked) "Talked this week" else "Talk with him · $chance%")
                 }
                 when (w) {

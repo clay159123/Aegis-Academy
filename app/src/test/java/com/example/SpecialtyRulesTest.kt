@@ -86,7 +86,7 @@ class CounselTest {
     @Test fun `a talk uses a mentoring session and can only happen once a week`() {
         val (s, c) = pendingMismatch()
         val r = AcademyActions.counsel(s, c.id, c.bestSpecialty) as Outcome.Ok
-        assertEquals(s.academy.mentorshipsLeft - 1, r.state.academy.mentorshipsLeft)
+        assertEquals(s.academy.officeHours - 1, r.state.academy.officeHours)
         assertTrue(AcademyActions.counsel(r.state, c.id, c.bestSpecialty) is Outcome.Refused)
         val after = r.state.cadet(c.id)!!
         assertTrue(after.declared == c.bestSpecialty || after.declared == c.declared)

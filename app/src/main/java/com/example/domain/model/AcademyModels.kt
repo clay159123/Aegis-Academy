@@ -266,7 +266,7 @@ data class AcademyState(
     val commissionedTotal: Int = 0,
     val pendingDilemmaId: String? = null,
     /** The week's mentoring sessions left. */
-    val mentorshipsLeft: Int = MENTORSHIPS_PER_WEEK,
+    val officeHours: Int = OFFICE_HOURS_PER_WEEK,
     val billets: Map<Billet, String> = emptyMap(),
     val rngSeed: Long = 1L,
     /** Board awards conferred this academic year. */
@@ -292,6 +292,9 @@ data class AcademyState(
     val streamers: Map<Company, List<Int>> = emptyMap(),
     /** Recently seen dilemmas, so none repeats too soon. */
     val recentDilemmas: List<String> = emptyList(),
+    /** Open inbox items, and the kinds seen lately (so they don't repeat too soon). */
+    val inbox: List<InboxEntry> = emptyList(),
+    val recentInbox: List<String> = emptyList(),
     /** How many plebes entered each class, keyed by the year that class graduates. */
     val classSizes: Map<Int, Int> = emptyMap()
 ) {
@@ -304,9 +307,12 @@ data class AcademyState(
         const val WEEKS_PER_SEMESTER = 12
         const val WEEKS_PER_YEAR = 24
         const val MIDTERM_WEEK = 6
-        const val MENTORSHIPS_PER_WEEK = 3
+        const val OFFICE_HOURS_PER_WEEK = 4
     }
 }
+
+/** An item in the Superintendent's inbox: "id" or "id:cadetId", answerable through [expiresTurn]. */
+data class InboxEntry(val key: String, val expiresTurn: Int)
 
 data class Alumnus(
     val id: String,

@@ -304,12 +304,18 @@ object AcademySimulationEngine {
             else -> academy.copy(year = academy.year + 1, semester = Semester.FALL, week = 1)
         }
         if (academy.week == 1) cadets = cadets.map { it.copy(demerits = 0) }
-        academy = academy.copy(mentorshipsLeft = CampusRules.mentorships(academy), rngSeed = rng.nextLong())
+        academy = academy.copy(officeHours = CampusRules.officeHours(academy), rngSeed = rng.nextLong())
+
+        // The inbox: unanswered items expire, new ones arrive
+        run {
+            val (s2, l) = Inbox.week(GameState(academy, curriculum, cadets, alumni, input.uniform), rng)
+            academy = s2.academy; cadets = s2.cadets; lines += l
+        }
 
         val next = GameState(academy, curriculum, cadets, alumni, input.uniform)
         // 7) A dilemma for the coming week (not during the first week of a term)
         if (academy.pendingDilemmaId == null && academy.week > 1) {
-            Dilemmas.roll(next, rng)?.let { id ->
+            Dilemmas.roll(next, rng, chancePct = 15)?.let { id ->
                 val p = Dilemmas.decode(id, next)
                 if (p != null) lines += ReportLine(ReportTone.WARN, "On your desk: ${p.dilemma.title}.")
                 academy = academy.copy(pendingDilemmaId = id, recentDilemmas = (academy.recentDilemmas + id.substringBefore(":")).takeLast(Dilemmas.NO_REPEAT))
