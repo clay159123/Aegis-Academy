@@ -20,12 +20,25 @@ object AcademyActions {
     const val MENTOR_GAIN = 2.5
     const val MENTOR_MORALE = 6.0
 
-    fun setHours(state: GameState, pillar: Pillar, hours: Int): GameState {
-        val clamped = hours.coerceIn(0, Curriculum.MAX_PILLAR_HOURS)
-        val others = state.curriculum.totalHours - state.curriculum.hoursFor(pillar)
-        val allowed = clamped.coerceAtMost(Curriculum.MAX_TOTAL_HOURS - others)
-        return state.copy(curriculum = state.curriculum.copy(hours = state.curriculum.hours + (pillar to allowed)))
+    /** Sets a core subject's weekly hours, within the core's [Curriculum.CORE_HOURS]. */
+    fun setCoreHours(state: GameState, pillar: Pillar, hours: Int): GameState {
+        val c = state.curriculum
+        val others = c.coreTotal - (c.core[pillar] ?: 0)
+        val allowed = hours.coerceIn(0, Curriculum.MAX_CORE_PILLAR).coerceAtMost(Curriculum.CORE_HOURS - others)
+        return state.copy(curriculum = c.copy(core = c.core + (pillar to allowed)))
     }
+
+    /** Sets a subject's hours in a specialty's track ([sp] null for General Studies), within [Curriculum.TRACK_HOURS]. */
+    fun setTrackHours(state: GameState, sp: com.example.domain.model.Specialty?, pillar: Pillar, hours: Int): GameState {
+        val c = state.curriculum
+        val t = c.track(sp)
+        val others = t.values.sum() - (t[pillar] ?: 0)
+        val allowed = hours.coerceIn(0, Curriculum.MAX_TRACK_PILLAR).coerceAtMost(Curriculum.TRACK_HOURS - others)
+        return state.copy(curriculum = c.withTrack(sp, t + (pillar to allowed)))
+    }
+
+    fun resetTrack(state: GameState, sp: com.example.domain.model.Specialty?): GameState =
+        state.copy(curriculum = state.curriculum.withTrack(sp, Curriculum.recommended(sp)))
 
     fun setUniform(state: GameState, u: com.example.domain.model.UniformConfig): Outcome {
         val locked = UniformRules.lockedItem(u, CampusRules.qmTier(state.academy), CampusRules.heritageTier(state.academy))

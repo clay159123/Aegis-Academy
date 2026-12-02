@@ -22,6 +22,8 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -34,6 +36,7 @@ import com.example.domain.model.Company
 import com.example.domain.model.Curriculum
 import com.example.domain.model.GameState
 import com.example.domain.model.Pillar
+import com.example.domain.model.Specialty
 import com.example.domain.model.Rigor
 import com.example.domain.model.SkinTone
 import com.example.ui.components.Pill
@@ -48,11 +51,17 @@ import kotlin.math.roundToInt
 fun AcademicsScreen(
     game: GameState,
     contentPadding: PaddingValues,
-    onSetHours: (Pillar, Int) -> Unit,
+    onSetCore: (Pillar, Int) -> Unit,
+    onSetTrack: (Specialty?, Pillar, Int) -> Unit,
+    onResetTrack: (Specialty?) -> Unit,
     onSetRigor: (Rigor) -> Unit
 ) {
     val c = game.curriculum
     val extra = LocalAcademyColors.current
+    // Tracks start collapsed; the projection follows whichever track is picked
+    val open = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
+    var projected by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    val tracks: List<Specialty?> = listOf<Specialty?>(null) + Specialty.entries
     LazyColumn(
         Modifier.fillMaxSize().padding(contentPadding),
         contentPadding = PaddingValues(16.dp),
@@ -60,16 +69,49 @@ fun AcademicsScreen(
     ) {
         item {
             Text("CURRICULUM DESIGNER", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
-            Text("Set the weekly timetable for the whole corps. Changes take effect when the week advances.",
+            Text("Every cadet takes the core curriculum, plus the track for his specialty; cadets without one take General Studies. Changes take effect when the week advances.",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         item {
-            StoneCard(title = "Weekly Hours", trailing = {
-                Pill("${c.totalHours} / ${Curriculum.MAX_TOTAL_HOURS} h", if (c.totalHours == Curriculum.MAX_TOTAL_HOURS) extra.brass else MaterialTheme.colorScheme.onSurfaceVariant)
+            StoneCard(title = "Core Curriculum", trailing = {
+                Pill("${c.coreTotal} / ${Curriculum.CORE_HOURS} h", if (c.coreTotal == Curriculum.CORE_HOURS) extra.brass else MaterialTheme.colorScheme.onSurfaceVariant)
             }) {
-                Pillar.entries.forEachIndexed { i, p ->
-                    if (i > 0) Spacer(Modifier.height(10.dp))
-                    PillarRow(p, c, onSetHours)
+                Text("Taken by the whole corps. Drill & Honor here sets the honor the corps settles toward.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Pillar.entries.forEach { p ->
+                    Spacer(Modifier.height(10.dp))
+                    PillarRow(p, c.core[p] ?: 0, canAdd = (c.core[p] ?: 0) < Curriculum.MAX_CORE_PILLAR && c.coreTotal < Curriculum.CORE_HOURS, detail = true) { onSetCore(p, it) }
+                }
+            }
+        }
+        item {
+            Text("SPECIALTY TRACKS", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+            Text("${Curriculum.TRACK_HOURS} more hours a week, set for each specialty. Each starts from a recommended mix for what its officers need.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        tracks.forEach { sp ->
+            val key = sp?.name ?: "GENERAL"
+            item(key = "track_$key") {
+                val t = c.track(sp)
+                val total = t.values.sum()
+                val cadets = game.cadets.count { it.specialty == sp }
+                val isOpen = open[key] == true
+                StoneCard(
+                    title = sp?.title ?: "General Studies",
+                    trailing = { Pill("$cadets cadets", MaterialTheme.colorScheme.onSurfaceVariant) },
+                    collapsed = !isOpen, onToggle = { open[key] = !isOpen },
+                    subtitle = "$total / ${Curriculum.TRACK_HOURS} h · " + summary(t)
+                ) {
+                    Text(if (sp == null) "For cadets who haven't chosen a specialty, mostly plebes." else "Trains ${sp.keyAttributes.joinToString { it.title.lowercase() }} most.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Pillar.entries.forEach { p ->
+                        Spacer(Modifier.height(6.dp))
+                        PillarRow(p, t[p] ?: 0, canAdd = (t[p] ?: 0) < Curriculum.MAX_TRACK_PILLAR && total < Curriculum.TRACK_HOURS, detail = false) { onSetTrack(sp, p, it) }
+                    }
+                    Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.TextButton(onClick = { onResetTrack(sp) }, enabled = t != Curriculum.recommended(sp)) { Text("Reset to recommended") }
+                        androidx.compose.material3.TextButton(onClick = { projected = key }) { Text("Project this track") }
+                    }
                 }
             }
         }
@@ -86,37 +128,47 @@ fun AcademicsScreen(
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Growth ×${c.rigor.growth} · Fatigue ×${c.rigor.fatigue} · Cost ×${AcademySimulationEngine.rigorCost(c.rigor)}. " +
+                    "Academy-wide. Growth ×${c.rigor.growth} · Fatigue ×${c.rigor.fatigue} · Cost ×${AcademySimulationEngine.rigorCost(c.rigor)}. " +
                         "Exhausted cadets (fatigue over 60) lose 8 points on final exams.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
-        item { ProjectionCard(game) }
+        item { ProjectionCard(game, tracks.firstOrNull { (it?.name ?: "GENERAL") == projected }) }
     }
 }
 
+/** A track's hours in short: "Tac 4 · Field 4 · Phys 2". */
+private fun summary(t: Map<Pillar, Int>): String =
+    t.entries.filter { it.value > 0 }.sortedByDescending { it.value }.joinToString(" · ") { "${short(it.key)} ${it.value}" }.ifEmpty { "no hours set" }
+
+private fun short(p: Pillar) = when (p) {
+    Pillar.TACTICAL_COMMAND -> "Tac"
+    Pillar.STRATEGY_ETHICS -> "Strat"
+    Pillar.PHYSICAL_READINESS -> "Phys"
+    Pillar.DRILL_HONOR -> "Drill"
+    Pillar.FIELD_DOCTRINE -> "Field"
+}
+
 @Composable
-private fun PillarRow(p: Pillar, c: Curriculum, onSetHours: (Pillar, Int) -> Unit) {
-    val h = c.hoursFor(p)
-    val canAdd = h < Curriculum.MAX_PILLAR_HOURS && c.totalHours < Curriculum.MAX_TOTAL_HOURS
+private fun PillarRow(p: Pillar, h: Int, canAdd: Boolean, detail: Boolean, onSet: (Int) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(p.title, style = MaterialTheme.typography.titleSmall)
-            Text(p.blurb, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (detail) Text(p.blurb, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
                 p.trains.entries.joinToString("  ") { (a, w) -> "${a.short} ${(w * 100).roundToInt()}%" },
                 style = MaterialTheme.typography.labelSmall, color = LocalAcademyColors.current.brass
             )
         }
-        FilledTonalIconButton(onClick = { onSetHours(p, h - 1) }, enabled = h > 0) { Icon(Icons.Filled.Remove, contentDescription = "Fewer ${p.title} hours") }
+        FilledTonalIconButton(onClick = { onSet(h - 1) }, enabled = h > 0) { Icon(Icons.Filled.Remove, contentDescription = "Fewer ${p.title} hours") }
         Text("$h", style = MonoStyle.copy(fontWeight = FontWeight.Bold), modifier = Modifier.width(28.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        FilledTonalIconButton(onClick = { onSetHours(p, h + 1) }, enabled = canAdd) { Icon(Icons.Filled.Add, contentDescription = "More ${p.title} hours") }
+        FilledTonalIconButton(onClick = { onSet(h + 1) }, enabled = canAdd) { Icon(Icons.Filled.Add, contentDescription = "More ${p.title} hours") }
     }
 }
 
 @Composable
-private fun ProjectionCard(game: GameState) {
+private fun ProjectionCard(game: GameState, sp: Specialty?) {
     val extra = LocalAcademyColors.current
     val cadets = game.cadets
     fun avg(f: (Cadet) -> Double) = if (cadets.isEmpty()) 45.0 else cadets.sumOf(f) / cadets.size
@@ -128,11 +180,11 @@ private fun ProjectionCard(game: GameState) {
         fitness = avg { it.fitness }, discipline = avg { it.discipline },
         morale = game.corpsMorale, fatigue = game.corpsFatigue, potential = 1.0
     )
-    val hours = AcademySimulationEngine.trainingHours(game)
-    val settle = AcademySimulationEngine.projectedFatigue(game.curriculum, typical.fitness, com.example.domain.CampusRules.recoveryBonus(game.academy))
+    val hours = AcademySimulationEngine.trainingHours(game, sp)
+    val settle = AcademySimulationEngine.projectedFatigue(game.curriculum, typical.fitness, com.example.domain.CampusRules.recoveryBonus(game.academy), sp)
     val ledger = AcademySimulationEngine.ledger(game)
     StoneCard(title = "Projected Weekly Gains") {
-        Text("For a typical cadet at today's corps averages.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("For a typical cadet at today's corps averages, on the core plus ${sp?.title ?: "General Studies"} (${game.curriculum.totalFor(sp)} h). Tap \"Project this track\" on any track to compare.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(8.dp))
         Attribute.entries.forEach { a ->
             val g = AcademySimulationEngine.growth(typical, a, hours.getValue(a), game.curriculum.rigor)

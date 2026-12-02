@@ -192,16 +192,58 @@ enum class Rigor(val title: String, val growth: Double, val fatigue: Double) {
     DEMANDING("Demanding", 1.25, 1.4)
 }
 
+/**
+ * The timetable: a core curriculum every cadet takes ([CORE_HOURS] a week), plus a track of
+ * [TRACK_HOURS] set for each specialty, and General Studies for cadets who have none yet.
+ */
 data class Curriculum(
-    val hours: Map<Pillar, Int> = Pillar.entries.associateWith { 5 },
+    val core: Map<Pillar, Int> = DEFAULT_CORE,
+    val tracks: Map<Specialty, Map<Pillar, Int>> = Specialty.entries.associateWith { recommended(it) },
+    val general: Map<Pillar, Int> = DEFAULT_GENERAL,
     val rigor: Rigor = Rigor.STANDARD
 ) {
-    val totalHours: Int get() = hours.values.sum()
-    fun hoursFor(p: Pillar): Int = hours[p] ?: 0
+    /** A track's hours: a specialty's, or General Studies for [sp] == null. */
+    fun track(sp: Specialty?): Map<Pillar, Int> = if (sp == null) general else tracks[sp] ?: recommended(sp)
+
+    /** The full weekly schedule for a cadet of specialty [sp]: core plus his track. */
+    fun schedule(sp: Specialty?): Map<Pillar, Int> = Pillar.entries.associateWith { (core[it] ?: 0) + (track(sp)[it] ?: 0) }
+
+    fun hours(sp: Specialty?, p: Pillar): Int = schedule(sp)[p] ?: 0
+    fun totalFor(sp: Specialty?): Int = schedule(sp).values.sum()
+    val coreTotal: Int get() = core.values.sum()
+    fun trackTotal(sp: Specialty?): Int = track(sp).values.sum()
+
+    /** Average weekly hours of [p] across [cadets] (their own schedules). */
+    fun averageHours(p: Pillar, cadets: List<Cadet>): Double =
+        if (cadets.isEmpty()) hours(null, p).toDouble() else cadets.sumOf { hours(it.specialty, p) }.toDouble() / cadets.size
+
+    fun averageTotal(cadets: List<Cadet>): Double =
+        if (cadets.isEmpty()) totalFor(null).toDouble() else cadets.sumOf { totalFor(it.specialty) }.toDouble() / cadets.size
+
+    fun withTrack(sp: Specialty?, hours: Map<Pillar, Int>) = if (sp == null) copy(general = hours) else copy(tracks = tracks + (sp to hours))
 
     companion object {
-        const val MAX_TOTAL_HOURS = 25
-        const val MAX_PILLAR_HOURS = 10
+        const val CORE_HOURS = 15
+        const val TRACK_HOURS = 10
+        const val MAX_CORE_PILLAR = 6
+        const val MAX_TRACK_PILLAR = 6
+        val MAX_TOTAL_HOURS = CORE_HOURS + TRACK_HOURS
+
+        val DEFAULT_CORE = mapOf(
+            Pillar.TACTICAL_COMMAND to 3, Pillar.STRATEGY_ETHICS to 3, Pillar.PHYSICAL_READINESS to 3, Pillar.DRILL_HONOR to 4, Pillar.FIELD_DOCTRINE to 2
+        )
+        val DEFAULT_GENERAL = Pillar.entries.associateWith { 2 }
+
+        /** Each specialty's recommended track: the subjects its officers need most. */
+        fun recommended(sp: Specialty?): Map<Pillar, Int> = Pillar.entries.associateWith { 0 } + when (sp) {
+            null -> DEFAULT_GENERAL
+            Specialty.COMMAND_STAFF -> mapOf(Pillar.STRATEGY_ETHICS to 4, Pillar.TACTICAL_COMMAND to 4, Pillar.DRILL_HONOR to 2)
+            Specialty.INFANTRY -> mapOf(Pillar.FIELD_DOCTRINE to 4, Pillar.TACTICAL_COMMAND to 3, Pillar.PHYSICAL_READINESS to 3)
+            Specialty.ENGINEERS -> mapOf(Pillar.STRATEGY_ETHICS to 4, Pillar.DRILL_HONOR to 3, Pillar.FIELD_DOCTRINE to 3)
+            Specialty.MEDICAL -> mapOf(Pillar.STRATEGY_ETHICS to 6, Pillar.PHYSICAL_READINESS to 2, Pillar.DRILL_HONOR to 2)
+            Specialty.SIGNALS -> mapOf(Pillar.STRATEGY_ETHICS to 5, Pillar.TACTICAL_COMMAND to 3, Pillar.FIELD_DOCTRINE to 2)
+            Specialty.RECON -> mapOf(Pillar.FIELD_DOCTRINE to 4, Pillar.PHYSICAL_READINESS to 4, Pillar.TACTICAL_COMMAND to 2)
+        }
     }
 }
 

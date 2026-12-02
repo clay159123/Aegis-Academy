@@ -68,8 +68,11 @@ class SimulationEngineTest {
 
     @Test fun `curriculum hours trained raise matching attributes`() {
         var s = fresh()
-        Pillar.entries.forEach { s = AcademyActions.setHours(s, it, 0) }
-        s = AcademyActions.setHours(s, Pillar.PHYSICAL_READINESS, 10)
+        // Only Physical Readiness, in the core and every track
+        val tracks: List<com.example.domain.model.Specialty?> = listOf<com.example.domain.model.Specialty?>(null) + com.example.domain.model.Specialty.entries
+        Pillar.entries.forEach { p -> s = AcademyActions.setCoreHours(s, p, 0); tracks.forEach { sp -> s = AcademyActions.setTrackHours(s, sp, p, 0) } }
+        s = AcademyActions.setCoreHours(s, Pillar.PHYSICAL_READINESS, 6)
+        tracks.forEach { sp -> s = AcademyActions.setTrackHours(s, sp, Pillar.PHYSICAL_READINESS, 6) }
         val before = s.cadets.associate { it.id to it }
         val after = stepWeek(s).state
         after.cadets.forEach { c ->
@@ -79,15 +82,32 @@ class SimulationEngineTest {
         }
     }
 
-    @Test fun `hours are capped per pillar and in total`() {
+    @Test fun `core and track hours are capped per subject and in total`() {
         var s = fresh()
-        s = AcademyActions.setHours(s, Pillar.TACTICAL_COMMAND, 99)
-        assertEquals(5, s.curriculum.hoursFor(Pillar.TACTICAL_COMMAND)) // 20 hours already used elsewhere
-        s = AcademyActions.setHours(s, Pillar.STRATEGY_ETHICS, 0)
-        s = AcademyActions.setHours(s, Pillar.TACTICAL_COMMAND, 99)
-        assertEquals(10, s.curriculum.hoursFor(Pillar.TACTICAL_COMMAND))
-        Pillar.entries.forEach { s = AcademyActions.setHours(s, it, 10) }
-        assertTrue(s.curriculum.totalHours <= 25)
+        s = AcademyActions.setCoreHours(s, Pillar.TACTICAL_COMMAND, 99)
+        assertEquals(3, s.curriculum.core[Pillar.TACTICAL_COMMAND]) // the core is already full
+        s = AcademyActions.setCoreHours(s, Pillar.STRATEGY_ETHICS, 0)
+        s = AcademyActions.setCoreHours(s, Pillar.TACTICAL_COMMAND, 99)
+        assertEquals(com.example.domain.model.Curriculum.MAX_CORE_PILLAR, s.curriculum.core[Pillar.TACTICAL_COMMAND])
+        Pillar.entries.forEach { s = AcademyActions.setCoreHours(s, it, 10) }
+        assertTrue(s.curriculum.coreTotal <= com.example.domain.model.Curriculum.CORE_HOURS)
+        Pillar.entries.forEach { s = AcademyActions.setTrackHours(s, com.example.domain.model.Specialty.MEDICAL, it, 10) }
+        assertTrue(s.curriculum.trackTotal(com.example.domain.model.Specialty.MEDICAL) <= com.example.domain.model.Curriculum.TRACK_HOURS)
+    }
+
+    @Test fun `a cadet trains on the core plus his own track`() {
+        val c = com.example.domain.model.Curriculum()
+        assertEquals(25, c.totalFor(com.example.domain.model.Specialty.MEDICAL))
+        assertEquals(25, c.totalFor(null))
+        assertTrue(c.hours(com.example.domain.model.Specialty.MEDICAL, Pillar.STRATEGY_ETHICS) > c.hours(com.example.domain.model.Specialty.RECON, Pillar.STRATEGY_ETHICS))
+        assertTrue(c.hours(com.example.domain.model.Specialty.RECON, Pillar.FIELD_DOCTRINE) > c.hours(com.example.domain.model.Specialty.MEDICAL, Pillar.FIELD_DOCTRINE))
+        val s = fresh()
+        val med = AcademySimulationEngine.trainingHours(s, com.example.domain.model.Specialty.MEDICAL)
+        val rcn = AcademySimulationEngine.trainingHours(s, com.example.domain.model.Specialty.RECON)
+        assertTrue(med.getValue(com.example.domain.model.Attribute.ACADEMICS) > rcn.getValue(com.example.domain.model.Attribute.ACADEMICS))
+        assertTrue(rcn.getValue(com.example.domain.model.Attribute.FITNESS) > med.getValue(com.example.domain.model.Attribute.FITNESS))
+        val reset = AcademyActions.resetTrack(AcademyActions.setTrackHours(s, null, Pillar.DRILL_HONOR, 0), null)
+        assertEquals(com.example.domain.model.Curriculum.recommended(null), reset.curriculum.track(null))
     }
 
     @Test fun `demanding rigor tires the corps more than relaxed`() {
