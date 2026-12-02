@@ -87,6 +87,9 @@ class AcademyRepository(private val dao: AcademyDao) {
             recentDilemmasCsv = academy.recentDilemmas.joinToString(","),
             inboxCsv = academy.inbox.joinToString(";") { "${it.key}@${it.expiresTurn}@${it.arg}" },
             calendarCsv = academy.calendar.joinToString(";") { "${it.type.name}@${it.turn}@${if (it.invited) 1 else 0}" },
+            boardConferredCsv = academy.boardConferred.joinToString(","),
+            pendingCeremonyText = CeremonyCodec.encode(academy.pendingCeremony),
+            ceremoniesText = CeremonyCodec.encodeAll(academy.ceremonies),
             recentInboxCsv = academy.recentInbox.joinToString(","),
             campusCsv = academy.campus.entries.joinToString(";") { "${it.key.name}=${it.value}" },
             classSizesCsv = academy.classSizes.entries.joinToString(";") { "${it.key}=${it.value}" },
@@ -120,6 +123,9 @@ class AcademyRepository(private val dao: AcademyDao) {
                 val exp = p.getOrNull(1)?.toIntOrNull() ?: return@mapNotNull null
                 com.example.domain.model.InboxEntry(p[0], exp, p.getOrNull(2)?.toIntOrNull() ?: 0)
             },
+            boardConferred = boardConferredCsv.split(",").filter { it.isNotBlank() },
+            pendingCeremony = CeremonyCodec.decode(pendingCeremonyText),
+            ceremonies = CeremonyCodec.decodeAll(ceremoniesText),
             calendar = calendarCsv.split(";").mapNotNull { e ->
                 val p = e.split("@")
                 val type = com.example.domain.model.EventType.entries.firstOrNull { it.name == p.getOrNull(0) } ?: return@mapNotNull null

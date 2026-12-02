@@ -130,6 +130,7 @@ class AcademyViewModel(app: Application) : AndroidViewModel(app) {
     fun grantPrestige() = grant(AcademyActions::grantPrestige, "+${AcademyActions.GRANT_PRESTIGE} Prestige (testing grant).")
     fun grantHonor() = grant(AcademyActions::grantHonor, "+${AcademyActions.GRANT_HONOR.toInt()} Honor (testing grant).")
 
+    fun dismissCeremony() = mutate { AcademyActions.dismissCeremony(it) }
     fun dismissReport() = _ui.update { it.copy(freshReport = null) }
     fun consumeMessage() = _ui.update { it.copy(message = null) }
 

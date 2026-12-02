@@ -255,6 +255,22 @@ class ScreenshotTest {
             }
         }
     }
+    private fun midYear(): GameState {
+        var s = newAcademy(42)
+        while (!s.academy.squadLeadersPending) s = stepWeek(s.copy(academy = s.academy.copy(pendingDilemmaId = null))).state
+        return (com.example.domain.AcademyActions.confirmAppointments(s, com.example.domain.ChainOfCommand.recommend(s)) as com.example.domain.AcademyActions.Outcome.Ok).state
+    }
+    @Test fun ceremonyCommand() { val s = newAcademy(42); shoot("ceremony_command") { com.example.ui.components.CeremonyScene(s, s.academy.pendingCeremony!!) } }
+    @Test fun ceremonySquads() { val s = midYear(); shoot("ceremony_squads") { com.example.ui.components.CeremonyScene(s, s.academy.pendingCeremony!!) } }
+    @Test fun ceremonyAwards() {
+        var s = midYear().let { it.copy(academy = it.academy.copy(semester = com.example.domain.model.Semester.SPRING, week = 12)) }
+        listOf(com.example.domain.model.Award.CADET_OF_THE_YEAR, com.example.domain.model.Award.SUPERINTENDENTS_LAUREL, com.example.domain.model.Award.COMMANDANTS_COMMENDATION).forEach { a ->
+            com.example.domain.AwardRules.candidates(s, a).firstOrNull()?.let { c -> s = (com.example.domain.AcademyActions.confer(s, a, c.id) as com.example.domain.AcademyActions.Outcome.Ok).state }
+        }
+        s = (com.example.domain.AcademyActions.adjournBoard(s) as com.example.domain.AcademyActions.Outcome.Ok).state
+        val g = s
+        shoot("ceremony_awards") { com.example.ui.components.CeremonyScene(g, g.academy.pendingCeremony!!) }
+    }
     @Test fun guidons() {
         val s = newAcademy(42).let { it.copy(academy = it.academy.copy(streamers = mapOf(com.example.domain.model.Company.ALPHA to listOf(1, 2, 3), com.example.domain.model.Company.CHARLIE to listOf(4)))) }
         shoot("guidons") {

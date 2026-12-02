@@ -90,6 +90,8 @@ object AcademyActions {
     fun bookEvent(state: GameState, type: com.example.domain.model.EventType, week: Int) = Calendar.book(state, type, week)
     fun cancelEvent(state: GameState, turn: Int) = Calendar.cancel(state, turn)
 
+    fun dismissCeremony(state: GameState): GameState = Ceremonies.dismiss(state)
+
     fun answerInbox(state: GameState, index: Int, choice: Int) = Inbox.answer(state, index, choice)
 
     fun settleBilletReview(state: GameState, index: Int, verdict: com.example.domain.model.BilletVerdict) = LeadershipReviews.settle(state, index, verdict)
@@ -103,7 +105,8 @@ object AcademyActions {
         if (AwardRules.candidates(state, award).none { it.id == cadetId }) return Outcome.Refused("${cadet.formalName} is not on the board's list for ${award.title}.")
         val pinned = AwardRules.pin(state, cadetId, award)
         val used = state.academy.boardUsed + (award to (state.academy.boardUsed[award] ?: 0) + 1)
-        return Outcome.Ok(pinned.copy(academy = pinned.academy.copy(boardUsed = used)), "${award.title} conferred on ${cadet.formalName}.")
+        return Outcome.Ok(pinned.copy(academy = pinned.academy.copy(boardUsed = used, boardConferred = pinned.academy.boardConferred + "$cadetId:${award.name}")),
+            "${award.title} conferred on ${cadet.formalName}.")
     }
 
     /** Closes this year's Awards Board; unused allotments lapse. */
@@ -112,7 +115,9 @@ object AcademyActions {
     fun adjournBoard(state: GameState): Outcome {
         if (!AwardRules.boardInSession(state.academy)) return Outcome.Refused("The Awards Board is not in session.")
         val n = state.academy.boardUsed.values.sum()
-        return Outcome.Ok(state.copy(academy = state.academy.copy(boardAdjourned = true)),
+        // The recipients gather in the Heritage Hall for the Awards Ceremony
+        val adjourned = state.copy(academy = state.academy.copy(boardAdjourned = true))
+        return Outcome.Ok(Ceremonies.hold(adjourned, Ceremonies.awards(adjourned)),
             "The Awards Board adjourned, having conferred $n ${if (n == 1) "award" else "awards"}.")
     }
 
@@ -137,8 +142,10 @@ object AcademyActions {
             appointmentsPending = if (squads) state.academy.appointmentsPending else false,
             squadLeadersPending = if (squads) false else state.academy.squadLeadersPending
         ))
+        val installed = LeadershipReviews.prune(ChainOfCommand.settle(state, appointed).first)
+        // The new leaders take their posts on the Parade Plain
         return Outcome.Ok(
-            LeadershipReviews.prune(ChainOfCommand.settle(state, appointed).first),
+            Ceremonies.hold(installed, if (squads) Ceremonies.squadLeaders(installed) else Ceremonies.changeOfCommand(installed)),
             (if (squads) "The squad leaders are chosen" else "The year's appointments are made") +
                 if (vacant > 0) ", with $vacant ${if (vacant == 1) "billet" else "billets"} left vacant." else "."
         )
