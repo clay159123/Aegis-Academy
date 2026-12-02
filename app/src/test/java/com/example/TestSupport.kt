@@ -24,3 +24,8 @@ fun stepWeek(s: GameState): AcademySimulationEngine.TurnResult {
     while (x.academy.sortingPending || x.academy.appointmentsPending || x.academy.squadLeadersPending) x = x.appointed()
     return AcademySimulationEngine.resolveWeek(x)
 }
+
+
+/** Gives every group the same change to its dress. */
+fun com.example.domain.model.UniformConfig.everyone(f: (com.example.domain.model.Dress) -> com.example.domain.model.Dress) =
+    copy(groups = com.example.domain.model.RankGroup.entries.associateWith { f(dress(it)) })

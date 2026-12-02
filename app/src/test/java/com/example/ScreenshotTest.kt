@@ -128,9 +128,9 @@ class ScreenshotTest {
         val s = newAcademy(42)
         val m = com.example.domain.model.UniformConfig()
         val looks = listOf(
-            m.copy(headgear = com.example.domain.model.Headgear.KEPI, coat = com.example.domain.model.CoatColor.GRANITE, trim = com.example.domain.model.TrimColor.CRIMSON, trousers = com.example.domain.model.Trousers.GRAY_CRIMSON_STRIPE),
-            m.copy(headgear = com.example.domain.model.Headgear.PEAKED_CAP, coat = com.example.domain.model.CoatColor.MIDNIGHT, trim = com.example.domain.model.TrimColor.BRASS, buttons = com.example.domain.model.ButtonStyle.AEGIS_CREST, trousers = com.example.domain.model.Trousers.WHITE),
-            m.copy(buttons = com.example.domain.model.ButtonStyle.SILVER, belts = com.example.domain.model.Belts.BLACK_LEATHER),
+            m.everyone { it.copy(headgear = com.example.domain.model.Headgear.KEPI, coat = com.example.domain.model.CoatColor.GRANITE, trim = com.example.domain.model.TrimColor.CRIMSON, trousers = com.example.domain.model.Trousers.GRAY_CRIMSON_STRIPE) },
+            m.everyone { it.copy(headgear = com.example.domain.model.Headgear.HERITAGE_SHAKO, coat = com.example.domain.model.CoatColor.HERITAGE_GRAY, buttons = com.example.domain.model.ButtonStyle.FOUNDERS, trousers = com.example.domain.model.Trousers.WHITE) },
+            m.everyone { it.copy(buttons = com.example.domain.model.ButtonStyle.SILVER, belts = com.example.domain.model.Belts.BLACK_LEATHER, headgear = com.example.domain.model.Headgear.SHAKO) },
         )
         shoot("variants") {
             androidx.compose.foundation.layout.FlowRow {

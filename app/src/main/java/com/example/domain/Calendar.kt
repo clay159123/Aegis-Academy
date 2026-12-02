@@ -93,7 +93,7 @@ object Calendar {
     /** How well the corps would show to a visitor today, 0..100: discipline and the parade uniform. */
     fun turnout(s: GameState): Double {
         val disc = if (s.cadets.isEmpty()) 0.0 else s.cadets.sumOf { it.discipline } / s.cadets.size
-        return disc * 0.6 + UniformRules.regaliaScore(s.uniform, s.academy.year) * 0.4
+        return disc * 0.6 + UniformRules.regaliaScore(s) * 0.4 + UniformRules.heritageShowing(s)
     }
 
     /** Holds the events booked for [turn]; returns the state and the briefing lines. Past bookings are cleared. */
@@ -131,7 +131,7 @@ object Calendar {
             s.each({ it.classYear != ClassYear.PLEBE }) { it.plus(Attribute.ACADEMICS, 1.2) }.acad { copy(prestige = (prestige + 2).coerceAtMost(1000)) } to
                 "The Academic Symposium drew scholars from across the capital. Upperclassmen academics +1.2, Prestige +2."
         EventType.REVIEW_PARADE -> {
-            val d = ((UniformRules.regaliaScore(s.uniform, s.academy.year) - 50) / 10.0).roundToInt().coerceIn(-2, 5)
+            val d = ((UniformRules.regaliaScore(s) + UniformRules.heritageShowing(s) - 50) / 10.0).roundToInt().coerceIn(-2, 5)
             s.each { it.plus(Attribute.DISCIPLINE, 0.5) }.acad { copy(prestige = (prestige + d).coerceIn(0, 1000), honor = (honor + 1).coerceAtMost(100.0)) } to
                 "A Review Parade before the city's notables. The uniform ${if (d >= 2) "dazzled" else if (d >= 0) "passed muster" else "drew murmurs"}: Prestige ${Dilemmas.signed(d)}, Honor +1."
         }

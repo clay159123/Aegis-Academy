@@ -57,8 +57,8 @@ enum class CadetRank(val title: String, val short: String, val isOfficer: Boolea
 }
 
 /**
- * Regalia is set per group, not per rank: every rank in a group wears the same plume, sash, sabre and
- * chevron color. Order matters: the chain-of-command score checks that regalia never shrinks up the groups.
+ * Uniforms are set per group, not per rank: every rank in a group wears the same dress and regalia.
+ * Order matters: the chain-of-command score checks that no group out-dresses the one above it.
  */
 enum class RankGroup(val title: String, val short: String, val isOfficer: Boolean, val who: String) {
     PLEBE("Plebes", "Plebe", false, "Plebes: cadet privates."),
@@ -91,37 +91,43 @@ interface UniformOption {
 }
 
 enum class CoatColor(override val title: String, val argb: Long, val shadeArgb: Long, override val cost: Int, override val smart: Int) : UniformOption {
-    CADET_GRAY("Cadet Gray", 0xFF7D828A, 0xFF62666D, 2, 12),
-    GRANITE("Aegis Granite", 0xFF4A5261, 0xFF394150, 3, 14),
-    MIDNIGHT("Midnight Slate", 0xFF2C3340, 0xFF1F252F, 3, 13)
+    CADET_GRAY("Cadet Gray", 0xFF7D828A, 0xFF62666D, 2, 10),
+    GRANITE("Aegis Granite", 0xFF4A5261, 0xFF394150, 3, 13),
+    MIDNIGHT("Midnight Slate", 0xFF2C3340, 0xFF1F252F, 4, 16),
+    /** Heritage: the founding-era gray with black braid across the chest. */
+    HERITAGE_GRAY("Founders' Gray, Black Braid", 0xFF868A92, 0xFF696D74, 3, 12)
 }
 
 enum class TrimColor(override val title: String, val argb: Long, override val cost: Int, override val smart: Int) : UniformOption {
     BLACK("Black", 0xFF1B1B1D, 1, 10),
     CRIMSON("Aegis Crimson", 0xFF8C1D28, 2, 13),
-    BRASS("Brass", 0xFFC49A3C, 3, 12)
+    BRASS("Brass", 0xFFC49A3C, 3, 16)
 }
 
 enum class ButtonStyle(override val title: String, val argb: Long, override val cost: Int, override val smart: Int) : UniformOption {
     BRASS_BALL("Brass Ball", 0xFFD9AE4F, 1, 10),
     AEGIS_CREST("Aegis Crest", 0xFFE0B75A, 2, 13),
-    SILVER("Polished Silver", 0xFFD7DBE0, 2, 11)
+    SILVER("Polished Silver", 0xFFD7DBE0, 3, 16),
+    /** Heritage: the original buttons, struck with the founders' seal. */
+    FOUNDERS("Founders' Seal", 0xFFC9A04A, 2, 11)
 }
 
 enum class Trousers(override val title: String, val argb: Long, val stripeArgb: Long?, override val cost: Int, override val smart: Int) : UniformOption {
     GRAY_BLACK_STRIPE("Gray, Black Stripe", 0xFF6E737B, 0xFF1B1B1D, 1, 10),
-    GRAY_CRIMSON_STRIPE("Gray, Crimson Stripe", 0xFF6E737B, 0xFF8C1D28, 2, 12),
-    WHITE("Parade White", 0xFFF1EFEA, null, 3, 13)
+    GRAY_CRIMSON_STRIPE("Gray, Crimson Stripe", 0xFF6E737B, 0xFF8C1D28, 2, 13),
+    WHITE("Parade White", 0xFFF1EFEA, null, 3, 16)
 }
 
 enum class Headgear(override val title: String, override val cost: Int, override val smart: Int) : UniformOption {
-    SHAKO("Tall Shako", 3, 14),
-    KEPI("Kepi", 1, 9),
-    PEAKED_CAP("Peaked Cap", 2, 11)
+    SHAKO("Tall Shako", 3, 16),
+    KEPI("Kepi", 1, 10),
+    PEAKED_CAP("Peaked Cap", 2, 13),
+    /** Heritage: the founding-era shako, taller, with a pompom. */
+    HERITAGE_SHAKO("Founders' Shako", 4, 14)
 }
 
 enum class Belts(override val title: String, override val cost: Int, override val smart: Int) : UniformOption {
-    WAIST_BELT("White Waist Belt", 1, 12),
+    WAIST_BELT("White Waist Belt", 1, 11),
     BLACK_LEATHER("Black Leather Belt", 1, 9)
 }
 
@@ -150,9 +156,6 @@ enum class CommanderMark(override val title: String, override val cost: Int, ove
     COLLAR_STARS("Gold Collar Stars", 0, 0)
 }
 
-/** The six academy-wide parade pieces. Each remembers the year it was adopted: the longer worn, the more tradition it carries. */
-enum class ParadePiece(val title: String) { COAT("Coat"), TRIM("Trim"), BUTTONS("Buttons"), TROUSERS("Trousers"), HEADGEAR("Headgear"), BELTS("Belt") }
-
 /** Plume worn atop the parade headgear. */
 enum class Plume(override val title: String, val argb: Long?, override val cost: Int, override val smart: Int) : UniformOption {
     NONE("None", null, 0, 0),
@@ -174,7 +177,7 @@ enum class InsigniaColor(override val title: String, val argb: Long, override va
     CRIMSON("Crimson", 0xFFA6232F, 1, 3)
 }
 
-/** What one rank wears beyond the academy-wide uniform. */
+/** What one group wears beyond its dress: plume, sash, sabre and insignia color. */
 data class RankRegalia(
     val plume: Plume = Plume.NONE,
     val sash: Sash = Sash.NONE,
@@ -182,44 +185,61 @@ data class RankRegalia(
     val insignia: InsigniaColor = InsigniaColor.BLACK
 )
 
-data class UniformConfig(
+/** One group's full parade uniform: six pieces and its regalia. */
+data class Dress(
     val coat: CoatColor = CoatColor.CADET_GRAY,
     val trim: TrimColor = TrimColor.BLACK,
     val buttons: ButtonStyle = ButtonStyle.BRASS_BALL,
     val trousers: Trousers = Trousers.GRAY_BLACK_STRIPE,
     val headgear: Headgear = Headgear.KEPI,
     val belts: Belts = Belts.WAIST_BELT,
+    val regalia: RankRegalia = RankRegalia()
+) {
+    val pieces: List<UniformOption> get() = listOf(coat, trim, buttons, trousers, headgear, belts)
+}
+
+/** What a cadet of one rank actually wears: his group's dress plus the academy-wide choices. */
+data class Worn(
+    val coat: CoatColor, val trim: TrimColor, val buttons: ButtonStyle, val trousers: Trousers, val headgear: Headgear, val belts: Belts,
+    val regalia: RankRegalia, val fieldPattern: FieldPattern, val fieldCover: FieldCover,
+    val specialtyMark: SpecialtyMark, val commanderMark: CommanderMark
+) {
+    @Suppress("UNUSED_PARAMETER")
+    fun regalia(r: CadetRank): RankRegalia = regalia
+}
+
+/**
+ * The academy's uniform orders: a full parade dress for each of the five groups, and academy-wide field
+ * uniform, specialty markings and the Corps Commander's mark.
+ */
+data class UniformConfig(
+    val groups: Map<RankGroup, Dress> = DEFAULT_GROUPS,
     val fieldPattern: FieldPattern = FieldPattern.WOODLAND,
     val fieldCover: FieldCover = FieldCover.PATROL_CAP,
     val specialtyMark: SpecialtyMark = SpecialtyMark.BRASS_AND_CORD,
-    val ranks: Map<RankGroup, RankRegalia> = DEFAULT_RANKS,
-    val commanderMark: CommanderMark = CommanderMark.GOLD_SASH,
-    /** Academic year each parade piece was adopted. The starting uniform is already a few years old. */
-    val since: Map<ParadePiece, Int> = ParadePiece.entries.associateWith { FOUNDING_YEAR }
+    val commanderMark: CommanderMark = CommanderMark.GOLD_SASH
 ) {
-    fun piece(p: ParadePiece): UniformOption = when (p) {
-        ParadePiece.COAT -> coat; ParadePiece.TRIM -> trim; ParadePiece.BUTTONS -> buttons
-        ParadePiece.TROUSERS -> trousers; ParadePiece.HEADGEAR -> headgear; ParadePiece.BELTS -> belts
+    fun dress(g: RankGroup): Dress = groups[g] ?: Dress()
+    fun dress(r: CadetRank): Dress = dress(r.group)
+    fun regalia(r: CadetRank): RankRegalia = dress(r).regalia
+    fun regalia(g: RankGroup): RankRegalia = dress(g).regalia
+    fun withDress(g: RankGroup, d: Dress) = copy(groups = groups + (g to d))
+    fun withRegalia(g: RankGroup, r: RankRegalia) = withDress(g, dress(g).copy(regalia = r))
+
+    fun worn(r: CadetRank): Worn = dress(r).let { d ->
+        Worn(d.coat, d.trim, d.buttons, d.trousers, d.headgear, d.belts, d.regalia, fieldPattern, fieldCover, specialtyMark, commanderMark)
     }
-    fun adopted(p: ParadePiece): Int = since[p] ?: FOUNDING_YEAR
 
-    fun regalia(r: CadetRank): RankRegalia = regalia(r.group)
-    fun regalia(g: RankGroup): RankRegalia = ranks[g] ?: RankRegalia()
-
-    /** The academy-wide parade and field options, for costing and scoring. */
-    val academyOptions: List<UniformOption> get() = listOf(coat, trim, buttons, trousers, headgear, belts, fieldPattern, fieldCover)
+    val fieldOptions: List<UniformOption> get() = listOf(fieldPattern, fieldCover)
 
     companion object {
-        /** The starting uniform has been worn since before Year 1, so it begins the game with full tradition. */
-        const val FOUNDING_YEAR = -2
-
-        /** The West Point tradition with an Aegis touch: crimson sashes for cadet officers (sabres come with the Quartermaster). */
-        val DEFAULT_RANKS = mapOf(
-            RankGroup.PLEBE to RankRegalia(),
-            RankGroup.NCO to RankRegalia(plume = Plume.BLACK),
-            RankGroup.SNCO to RankRegalia(plume = Plume.BLACK, insignia = InsigniaColor.BRASS),
-            RankGroup.OFFICER to RankRegalia(plume = Plume.BLACK, sash = Sash.CRIMSON, insignia = InsigniaColor.BRASS),
-            RankGroup.CORPS_STAFF to RankRegalia(plume = Plume.CRIMSON, sash = Sash.CRIMSON, insignia = InsigniaColor.BRASS)
+        /** The West Point tradition with an Aegis touch: everyone in plain cadet gray; plumes and sashes mark the ranks. */
+        val DEFAULT_GROUPS = mapOf(
+            RankGroup.PLEBE to Dress(),
+            RankGroup.NCO to Dress(regalia = RankRegalia(plume = Plume.BLACK)),
+            RankGroup.SNCO to Dress(regalia = RankRegalia(plume = Plume.BLACK, insignia = InsigniaColor.BRASS)),
+            RankGroup.OFFICER to Dress(regalia = RankRegalia(plume = Plume.BLACK, sash = Sash.CRIMSON, insignia = InsigniaColor.BRASS)),
+            RankGroup.CORPS_STAFF to Dress(regalia = RankRegalia(plume = Plume.CRIMSON, sash = Sash.CRIMSON, insignia = InsigniaColor.BRASS))
         )
     }
 }

@@ -122,8 +122,8 @@ object AcademySimulationEngine {
             co.trait.trains.forEach { (a, w) -> h[a] = h.getValue(a) + curriculum.hoursFor(co.trait) * w * Company.TRAIT_BONUS }
             h
         }
-        val uniformMorale = UniformRules.moraleEffect(input.uniform, input.academy.year)
-        val regalia = UniformRules.regaliaScore(input.uniform, input.academy.year)
+        val uniformMorale = UniformRules.moraleEffect(input)
+        val regalia = UniformRules.regaliaScore(input)
 
         // 1) Treasury
         val ledger = ledger(input)
@@ -228,7 +228,7 @@ object AcademySimulationEngine {
 
         // 4) Honor
         val avgDiscipline = cadets.averageOf { it.discipline }
-        val honorTarget = HONOR_BASE + curriculum.hoursFor(Pillar.DRILL_HONOR) * 2.5 + (avgDiscipline - 45) * 0.5 + fcHonor + CampusRules.honorTargetBonus(start)
+        val honorTarget = HONOR_BASE + curriculum.hoursFor(Pillar.DRILL_HONOR) * 2.5 + (avgDiscipline - 45) * 0.5 + fcHonor + CampusRules.honorTargetBonus(start) + UniformRules.heritageHonor(input)
         val honor = academy.honor + (honorTarget - academy.honor) * 0.08 - incidents * 0.4
         academy = academy.copy(honor = honor.coerceIn(0.0, 100.0))
         val prestigeDrift = when { academy.honor >= 80 && academy.week % 2 == 0 -> 1; academy.honor < 40 -> -1; else -> 0 }
@@ -241,7 +241,7 @@ object AcademySimulationEngine {
         if (academy.week == AcademyState.MIDTERM_WEEK) {
             title = "Midterm Inspection"
             val decorations = AwardRules.inspectionBonus(input) + CampusRules.inspectionBonus(start)
-            val score = avgDiscipline * 0.5 + academy.honor * 0.3 + regalia * 0.2 + decorations
+            val score = avgDiscipline * 0.5 + academy.honor * 0.3 + regalia * 0.2 + decorations + UniformRules.heritageShowing(input)
             val delta = ((score - 55) / 2).roundToInt().coerceIn(-15, 20)
             academy = academy.copy(prestige = (academy.prestige + delta).coerceIn(0, 1000))
             Intramurals.score(academy, "Intramurals · inspection", Intramurals.inspection(cadets.filter { it.id !in staff })).let { (a2, l) -> academy = a2; lines += l }

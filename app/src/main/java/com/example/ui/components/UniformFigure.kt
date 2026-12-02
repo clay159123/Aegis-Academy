@@ -44,9 +44,10 @@ data class CadetLook(
     val corpsStaff: Boolean = false,
     /** The Corps Commander wears the academy's Commander's mark on top of the Corps Staff regalia. */
     val commander: Boolean = false,
-    val officerInsignia: com.example.domain.model.OfficerInsignia = com.example.domain.model.OfficerInsignia.CHEVRONS,
-    /** Whether officers in cuff braid still wear service hashmarks (moved up the forearm). */
-    val officerHashmarks: Boolean = true
+    /** Cadet officers wear gold cuff braid instead of sleeve chevrons. */
+    val officerInsignia: com.example.domain.model.OfficerInsignia = com.example.domain.model.OfficerInsignia.CUFF_BRAID,
+    /** Officers in cuff braid wear no service hashmarks: rank is read at the wrist. */
+    val officerHashmarks: Boolean = false
 ) {
     /** Officer seniority for braid and pips: Lieutenant 1 up to First Captain 5; 0 for NCOs. */
     val officerLevel: Int get() = if (rank.isOfficer) rank.ordinal - com.example.domain.model.CadetRank.LIEUTENANT.ordinal + 1 else 0
@@ -82,7 +83,7 @@ fun DrawScope.drawCadetFigure(box: Rect, cadet: Cadet, look: CadetLook) {
     fun y(f: Float) = box.top + H * f
     val skin = Color(cadet.skinTone.argb)
     val skinShadow = Color(cadet.skinTone.shadowArgb)
-    val u = look.uniform
+    val u = look.uniform.worn(look.rank)
     val field = look.mode == UniformMode.FIELD
 
     // ---- Shapes shared by both uniforms ----
@@ -201,7 +202,7 @@ private fun DrawScope.drawParadeDetails(box: Rect, cadet: Cadet, look: CadetLook
     val W = box.width; val H = box.height
     fun x(f: Float) = box.left + W * f
     fun y(f: Float) = box.top + H * f
-    val u = look.uniform
+    val u = look.uniform.worn(look.rank)
     val regalia = u.regalia(look.rank)
     val button = Color(u.buttons.argb)
 
@@ -225,6 +226,13 @@ private fun DrawScope.drawParadeDetails(box: Rect, cadet: Cadet, look: CadetLook
     if (look.commander && u.commanderMark == com.example.domain.model.CommanderMark.COLLAR_STARS)
         for (s in listOf(-1f, 1f)) drawStar(Offset(x(0.5f + s * 0.078f), y(0.2f)), W * 0.021f, Color(0xFFF0C95C))
 
+    // Founders' Gray: black braid across the chest at every button
+    if (u.coat == com.example.domain.model.CoatColor.HERITAGE_GRAY) for (i in 0 until 7) {
+        val yy = y(0.226f + i * 0.031f)
+        drawLine(Color(0xFF1B1B1D), Offset(x(0.405f), yy), Offset(x(0.595f), yy), strokeWidth = H * 0.0055f, cap = StrokeCap.Round)
+        drawCircle(Color(0xFF1B1B1D), radius = W * 0.008f, center = Offset(x(0.405f), yy))
+        drawCircle(Color(0xFF1B1B1D), radius = W * 0.008f, center = Offset(x(0.595f), yy))
+    }
     // A single column of brass buttons down the center
     for (i in 0 until 7) drawButton(Offset(x(0.5f), y(0.226f + i * 0.031f)), W * 0.017f, button, u.buttons == com.example.domain.model.ButtonStyle.AEGIS_CREST)
 
@@ -235,22 +243,23 @@ private fun DrawScope.drawParadeDetails(box: Rect, cadet: Cadet, look: CadetLook
         val tilt = if (left) 0.012f else -0.012f
         drawRankMark(x(cx + tilt), y(if (look.rank.insignia.star) 0.25f else 0.262f), W * 0.045f, H * 0.016f, W * 0.014f, insignia, look.rank.insignia)
     }
-    // Officers' cuff braid: one gold ring per grade above the cuff, and an Austrian knot for field grade
+    // Officers' cuff braid: one gold ring per grade above the cuff; an Austrian knot for the Major, and a
+    // fourth ring with a double knot for the First Captain
     if (look.braid) for (hx in listOf(0.225f, 0.775f)) {
-        val rings = minOf(look.officerLevel, 3)
+        val rings = when (look.officerLevel) { 1 -> 1; 2 -> 2; 5 -> 4; else -> 3 }
         repeat(rings) { i ->
             val yy = 0.442f - i * 0.0095f
             drawLine(Gold, Offset(x(hx - 0.054f), y(yy)), Offset(x(hx + 0.054f), y(yy)), strokeWidth = H * 0.0055f)
         }
         if (look.officerLevel >= 4) {
             val base = 0.442f - (rings - 1) * 0.0095f - 0.004f
-            val knots = look.officerLevel - 3
-            val knot = Path().apply {
+            fun knot(w: Float, h: Float) = Path().apply {
                 moveTo(x(hx), y(base))
-                cubicTo(x(hx - 0.05f), y(base - 0.02f), x(hx - 0.03f), y(base - 0.05f - knots * 0.008f), x(hx), y(base - 0.035f - knots * 0.008f))
-                cubicTo(x(hx + 0.03f), y(base - 0.05f - knots * 0.008f), x(hx + 0.05f), y(base - 0.02f), x(hx), y(base))
+                cubicTo(x(hx - w), y(base - h * 0.4f), x(hx - w * 0.6f), y(base - h), x(hx), y(base - h * 0.7f))
+                cubicTo(x(hx + w * 0.6f), y(base - h), x(hx + w), y(base - h * 0.4f), x(hx), y(base))
             }
-            drawPath(knot, Gold, style = Stroke(H * 0.0035f))
+            drawPath(knot(0.05f, 0.05f), Gold, style = Stroke(H * 0.0038f))
+            if (look.officerLevel == 5) drawPath(knot(0.034f, 0.078f), Gold, style = Stroke(H * 0.0038f))
         }
     }
     // Service hashmarks on the left cuff: one per year completed (above the braid when an officer wears it)
@@ -370,20 +379,29 @@ private fun DrawScope.drawFieldDetails(box: Rect, look: CadetLook) {
     drawRect(Color(0xFF55585A), Offset(x(0.48f), y(0.419f)), Size(W * 0.04f, H * 0.02f))
 }
 
-private fun DrawScope.drawParadeHeadgear(head: Rect, u: UniformConfig, look: CadetLook, figureW: Float) {
+private fun DrawScope.drawParadeHeadgear(head: Rect, u: com.example.domain.model.Worn, look: CadetLook, figureW: Float) {
     val hw = head.width; val hh = head.height; val cx = head.center.x
     val black = Color(0xFF17171A)
     val brow = head.top + hh * 0.30f
     val plume = u.regalia(look.rank).plume.argb?.let { Color(it) }
     fun visor(color: Color) = drawArc(color, 0f, 180f, true, Offset(cx - hw * 0.46f, brow - hh * 0.06f), Size(hw * 0.92f, hh * 0.16f))
     when (u.headgear) {
-        Headgear.SHAKO -> {
-            val top = brow - hh * 0.62f
+        Headgear.SHAKO, Headgear.HERITAGE_SHAKO -> {
+            // The Founders' Shako stands taller and flares more, with a pompom when no plume is worn
+            val founders = u.headgear == Headgear.HERITAGE_SHAKO
+            val top = brow - hh * (if (founders) 0.74f else 0.62f)
+            val flare = if (founders) 0.58f else 0.53f
             val body = Path().apply {
-                moveTo(cx - hw * 0.47f, brow); lineTo(cx - hw * 0.53f, top); lineTo(cx + hw * 0.53f, top); lineTo(cx + hw * 0.47f, brow); close()
+                moveTo(cx - hw * 0.47f, brow); lineTo(cx - hw * flare, top); lineTo(cx + hw * flare, top); lineTo(cx + hw * 0.47f, brow); close()
             }
             drawPath(body, black)
-            drawRect(Color(u.trim.argb).takeIf { u.trim != com.example.domain.model.TrimColor.BLACK } ?: Brass, Offset(cx - hw * 0.53f, top), Size(hw * 1.06f, hh * 0.05f))
+            if (founders) {
+                // Brass cords looped across the front
+                val cord = Path().apply { moveTo(cx - hw * 0.5f, top + hh * 0.18f); quadraticTo(cx, top + hh * 0.42f, cx + hw * 0.5f, top + hh * 0.18f) }
+                drawPath(cord, Brass, style = Stroke(hh * 0.025f))
+                if (plume == null) drawCircle(Color(u.trim.argb).takeIf { u.trim != com.example.domain.model.TrimColor.BLACK } ?: White, radius = hw * 0.11f, center = Offset(cx, top - hh * 0.06f))
+            }
+            drawRect(Color(u.trim.argb).takeIf { u.trim != com.example.domain.model.TrimColor.BLACK } ?: Brass, Offset(cx - hw * flare, top), Size(hw * flare * 2, hh * 0.05f))
             drawRect(Color.White.copy(alpha = 0.08f), Offset(cx - hw * 0.36f, top + hh * 0.06f), Size(hw * 0.12f, hh * 0.5f))
             // Brass Aegis plate: shield with a star
             drawShield(Offset(cx, brow - hh * 0.3f), hw * 0.26f, Brass)

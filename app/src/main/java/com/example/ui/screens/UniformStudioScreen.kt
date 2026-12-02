@@ -58,6 +58,8 @@ import com.example.domain.model.Trousers
 import com.example.domain.model.UniformConfig
 import com.example.domain.model.UniformMode
 import com.example.domain.model.UniformOption
+import com.example.domain.model.RankGroup
+import com.example.domain.model.Dress
 import com.example.ui.components.CadetFigure
 import com.example.ui.components.CadetLook
 import com.example.ui.components.Pill
@@ -90,21 +92,13 @@ fun UniformStudioScreen(game: GameState, contentPadding: PaddingValues, onChange
     val u = game.uniform
     val extra = LocalAcademyColors.current
     var mode by rememberSaveable { mutableStateOf(UniformMode.PARADE) }
-    var selected by rememberSaveable { mutableStateOf(com.example.domain.model.RankGroup.OFFICER) }
+    var selected by rememberSaveable { mutableStateOf(RankGroup.PLEBE) }
     val qm = com.example.domain.CampusRules.qmTier(game.academy)
-    val year = game.academy.year
-    var confirm by remember { mutableStateOf<Pair<String, UniformConfig>?>(null) }
-    // Tradition over novelty: retiring a piece the corps has worn for years asks first
-    fun change(p: com.example.domain.model.ParadePiece, next: UniformConfig) {
-        if (next.piece(p) == u.piece(p)) return
-        val t = UniformRules.tradition(u, p, year)
-        if (t > 0) confirm = "Retire the ${u.piece(p).title} ${p.title.lowercase()}? It carries $t ${if (t == 1) "year" else "years"} of tradition (+$t pts). The new piece starts with none, and the corps loses ${"%.1f".format(t * UniformRules.CHANGE_MORALE_PER_POINT)} morale." to next
-        else onChange(next)
-    }
-    fun pts(p: com.example.domain.model.ParadePiece): (UniformOption) -> String = { o ->
-        val t = UniformRules.tradition(u, p, year)
-        if (o == u.piece(p) && t > 0) "${o.smart} pts +$t tradition" else "${o.smart} pts"
-    }
+    val heritage = com.example.domain.CampusRules.heritageTier(game.academy)
+    val counts = UniformRules.groupCounts(game)
+    val d = u.dress(selected)
+    fun setDress(n: Dress) = onChange(u.withDress(selected, n))
+    val pts: (UniformOption) -> String = { o -> if (UniformRules.isHeritage(o)) "${o.smart} pts · heritage" else "${o.smart} pts" }
 
     LazyColumn(
         Modifier.fillMaxSize().padding(contentPadding),
@@ -113,7 +107,7 @@ fun UniformStudioScreen(game: GameState, contentPadding: PaddingValues, onChange
     ) {
         item {
             Text("UNIFORM STUDIO", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
-            Text("Set the academy's uniform for every rank. Cadets wear Parade dress daily and Field uniform on exercises.",
+            Text("Dress each group of the corps as you see fit. Uniforms are paid per cadet each week, so the big junior groups cost the most to dress finely.",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         item {
@@ -125,10 +119,9 @@ fun UniformStudioScreen(game: GameState, contentPadding: PaddingValues, onChange
         }
         item {
             StoneCard(title = "The Corps on Parade".takeIf { mode == UniformMode.PARADE } ?: "Field Exercise") {
-                // Five uniform groups instead of a long scroll through eleven ranks
                 val bad = UniformRules.outranked(u)
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    val groups = com.example.domain.model.RankGroup.entries
+                    val groups = RankGroup.entries
                     groups.forEachIndexed { i, g ->
                         SegmentedButton(selected = selected == g, onClick = { selected = g }, shape = SegmentedButtonDefaults.itemShape(i, groups.size), icon = {}) {
                             Text((if (bad.any { it.first == g }) "⚠ " else "") + g.short, style = MaterialTheme.typography.labelSmall, maxLines = 1,
@@ -140,75 +133,67 @@ fun UniformStudioScreen(game: GameState, contentPadding: PaddingValues, onChange
                     selected.ranks.forEach { r ->
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             CadetFigure(mannequin(r), CadetLook(u, r, mode, specialty = com.example.domain.model.Specialty.entries.getOrNull(r.ordinal % 7 - 1), company = Company.entries[r.ordinal % 4],
-                                corpsStaff = r.group == com.example.domain.model.RankGroup.CORPS_STAFF, commander = r == CadetRank.FIRST_CAPTAIN), 150.dp)
+                                corpsStaff = r.group == RankGroup.CORPS_STAFF, commander = r == CadetRank.FIRST_CAPTAIN), 150.dp)
                             Text(r.short, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
                 bad.forEach { (lo, hi) ->
-                    Text("⚠ ${lo.title} out-dress ${hi.title} (${UniformRules.distinction(u.regalia(lo))} distinction against ${UniformRules.distinction(u.regalia(hi))}). The chain of command loses 10 points until no group out-dresses the one above it.",
+                    Text("⚠ ${lo.title} are dressed finer than ${hi.title} (${"%.1f".format(UniformRules.finery(u.dress(lo)))} against ${"%.1f".format(UniformRules.finery(u.dress(hi)))}). The chain of command loses 10 points until no group out-dresses the one above it.",
                         style = MaterialTheme.typography.bodySmall, color = extra.warning, modifier = Modifier.padding(top = 4.dp))
                 }
-                Text(selected.who + " Set their regalia below.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(selected.who, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (mode == UniformMode.PARADE) {
+                    SectionLabel("Copy another group's dress")
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        RankGroup.entries.filter { it != selected }.forEach { g ->
+                            androidx.compose.material3.AssistChip(onClick = { setDress(u.dress(g).copy(regalia = d.regalia)) }, label = { Text(g.short) })
+                        }
+                        androidx.compose.material3.AssistChip(onClick = { onChange(u.copy(groups = RankGroup.entries.associateWith { g -> d.copy(regalia = u.regalia(g)) })) },
+                            label = { Text("Give all groups this dress") })
+                    }
+                    Text("Copies the six pieces; each group keeps its own regalia.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
         item { ScoreCard(game) }
         if (mode == UniformMode.PARADE) {
+            val who = "${selected.title} (${counts[selected] ?: 0})"
+            val bill = "${money(UniformRules.groupCost(game, selected))}/wk"
             item {
-                StoneCard(title = "Dress Coat") {
-                    OptionGroup("Coat", CoatColor.entries, u.coat, qm, points = pts(com.example.domain.model.ParadePiece.COAT)) { change(com.example.domain.model.ParadePiece.COAT, u.copy(coat = it)) }
-                    OptionGroup("Collar & cuff trim", TrimColor.entries, u.trim, qm, points = pts(com.example.domain.model.ParadePiece.TRIM)) { change(com.example.domain.model.ParadePiece.TRIM, u.copy(trim = it)) }
-                    OptionGroup("Buttons", ButtonStyle.entries, u.buttons, qm, points = pts(com.example.domain.model.ParadePiece.BUTTONS)) { change(com.example.domain.model.ParadePiece.BUTTONS, u.copy(buttons = it)) }
+                StoneCard(title = "Dress Coat · ${selected.short}", trailing = { Pill(bill, extra.brass) }) {
+                    Text("$who · ${UniformRules.dressPoints(d)} pts · smartness ${UniformRules.smartness(d).roundToInt()}/70", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OptionGroup("Coat", CoatColor.entries, d.coat, qm, heritage, pts) { setDress(d.copy(coat = it)) }
+                    OptionGroup("Collar & cuff trim", TrimColor.entries, d.trim, qm, heritage, pts) { setDress(d.copy(trim = it)) }
+                    OptionGroup("Buttons", ButtonStyle.entries, d.buttons, qm, heritage, pts) { setDress(d.copy(buttons = it)) }
                 }
             }
             item {
-                StoneCard(title = "Specialty Markings") {
-                    Text("How each cadet's specialty shows on parade. Undeclared cadets wear plain brass.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    OptionGroup("Style", com.example.domain.model.SpecialtyMark.entries, u.specialtyMark, qm) { onChange(u.copy(specialtyMark = it)) }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                        com.example.domain.model.Specialty.entries.forEach { sp -> Pill(sp.title, specialtyInk(sp)) }
-                    }
+                StoneCard(title = "Parade Kit · ${selected.short}") {
+                    OptionGroup("Headgear", Headgear.entries, d.headgear, qm, heritage, pts) { setDress(d.copy(headgear = it)) }
+                    OptionGroup("Belt", Belts.entries, d.belts, qm, heritage, pts) { setDress(d.copy(belts = it)) }
+                    OptionGroup("Trousers", Trousers.entries, d.trousers, qm, heritage, pts) { setDress(d.copy(trousers = it)) }
+                    Text("Founders' pieces come from the Heritage Hall. They score a little lower than the finest modern kit, but the corps' honor rises with its history, and inspectors notice.",
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
                 }
             }
             item {
-                StoneCard(title = "Parade Kit") {
-                    OptionGroup("Headgear", Headgear.entries, u.headgear, qm, points = pts(com.example.domain.model.ParadePiece.HEADGEAR)) { change(com.example.domain.model.ParadePiece.HEADGEAR, u.copy(headgear = it)) }
-                    OptionGroup("Belts", Belts.entries, u.belts, qm, points = pts(com.example.domain.model.ParadePiece.BELTS)) { change(com.example.domain.model.ParadePiece.BELTS, u.copy(belts = it)) }
-                    OptionGroup("Trousers", Trousers.entries, u.trousers, qm, points = pts(com.example.domain.model.ParadePiece.TROUSERS)) { change(com.example.domain.model.ParadePiece.TROUSERS, u.copy(trousers = it)) }
-                }
-            }
-            item {
-                val done = UniformRules.completeSets(u)
-                StoneCard(title = "Matching Sets") {
-                    Text("Pieces that look right together earn bonus points.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    UniformRules.SETS.forEach { set ->
-                        val have = set.pieces.count { o -> com.example.domain.model.ParadePiece.entries.any { u.piece(it) == o } }
-                        val complete = set in done
-                        Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text((if (complete) "✓ " else "") + set.title, style = MaterialTheme.typography.titleSmall, color = if (complete) extra.positive else MaterialTheme.colorScheme.onSurface)
-                                Text(set.pieces.joinToString(" · ") { it.title }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Text(if (complete) "+${set.bonus} pts" else "$have/${set.pieces.size} · +${set.bonus}", style = MonoStyle, color = if (complete) extra.positive else MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                }
-            }
-            item {
-                val g = u.regalia(selected)
-                fun set(n: RankRegalia) = onChange(u.copy(ranks = u.ranks + (selected to n)))
-                StoneCard(title = "${selected.title} Regalia", trailing = { Pill("${UniformRules.costPerCadet(u, selected.ranks.first())}/wk each", extra.brass) }) {
+                val g = d.regalia
+                fun set(n: RankRegalia) = onChange(u.withRegalia(selected, n))
+                StoneCard(title = "Regalia · ${selected.short}") {
                     selected.ranks.forEach { r -> Text(rankNote(r), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    Text("Each piece adds distinction for the chain-of-command score: plume +1, sash +2, sabre +1, brass or crimson chevrons +1. This group: ${UniformRules.distinction(g)}.",
+                    Text("Distinction for the chain of command: plume +1, sash +2, sabre +1, colored insignia +1. This group: ${UniformRules.distinction(g)}.",
                         style = MaterialTheme.typography.bodySmall, color = extra.brass, modifier = Modifier.padding(top = 4.dp))
                     Spacer(Modifier.height(6.dp))
-                    if (selected == com.example.domain.model.RankGroup.CORPS_STAFF) {
-                        OptionGroup("Corps Commander's mark", com.example.domain.model.CommanderMark.entries, u.commanderMark, qm) { onChange(u.copy(commanderMark = it)) }
+                    if (selected == RankGroup.CORPS_STAFF) {
+                        OptionGroup("Corps Commander's mark", com.example.domain.model.CommanderMark.entries, u.commanderMark, qm, heritage) { onChange(u.copy(commanderMark = it)) }
                         Text("Worn by the First Captain alone, on top of the Corps Staff regalia.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    OptionGroup("Plume (shako and kepi)", Plume.entries, g.plume, qm, points = { if (it == Plume.NONE) null else "+1" }) { set(g.copy(plume = it)) }
-                    OptionGroup("Sash", Sash.entries, g.sash, qm, points = { if (it == Sash.NONE) null else "+2" }) { set(g.copy(sash = it)) }
-                    OptionGroup("Chevrons", InsigniaColor.entries, g.insignia, qm, points = { if (it == InsigniaColor.BLACK) null else "+1" }) { set(g.copy(insignia = it)) }
+                    OptionGroup("Plume (shako and kepi)", Plume.entries, g.plume, qm, heritage, { if (it == Plume.NONE) null else "+1" }) { set(g.copy(plume = it)) }
+                    OptionGroup("Sash", Sash.entries, g.sash, qm, heritage, { if (it == Sash.NONE) null else "+2" }) { set(g.copy(sash = it)) }
+                    // Officers show rank with gold cuff braid; chevron color matters for the NCO groups
+                    OptionGroup(if (selected.isOfficer) "Insignia color (cuff braid stays gold)" else "Chevrons", InsigniaColor.entries, g.insignia, qm, heritage,
+                        { if (it == InsigniaColor.BLACK) null else "+1" }) { set(g.copy(insignia = it)) }
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
                         Column(Modifier.weight(1f)) {
                             Text("Sabre", style = MaterialTheme.typography.titleSmall)
@@ -220,11 +205,21 @@ fun UniformStudioScreen(game: GameState, contentPadding: PaddingValues, onChange
                     }
                 }
             }
+            item {
+                StoneCard(title = "Specialty Markings") {
+                    Text("Academy-wide: how each cadet's specialty shows on parade. Undeclared cadets wear plain brass.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OptionGroup("Style", com.example.domain.model.SpecialtyMark.entries, u.specialtyMark, qm, heritage) { onChange(u.copy(specialtyMark = it)) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                        com.example.domain.model.Specialty.entries.forEach { sp -> Pill(sp.title, specialtyInk(sp)) }
+                    }
+                }
+            }
         } else {
             item {
                 StoneCard(title = "Field Uniform") {
-                    OptionGroup("Pattern", FieldPattern.entries, u.fieldPattern, qm, points = { "${it.smart} pts" }) { onChange(u.copy(fieldPattern = it)) }
-                    OptionGroup("Cover", FieldCover.entries, u.fieldCover, qm, points = { "${it.smart} pts" }) { onChange(u.copy(fieldCover = it)) }
+                    Text("Academy-wide: every cadet wears the same field uniform.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OptionGroup("Pattern", FieldPattern.entries, u.fieldPattern, qm, heritage, { "${it.smart} pts" }) { onChange(u.copy(fieldPattern = it)) }
+                    OptionGroup("Cover", FieldCover.entries, u.fieldCover, qm, heritage, { "${it.smart} pts" }) { onChange(u.copy(fieldCover = it)) }
                     Text(
                         "Better field kit makes Aegis Field Doctrine training land harder: +%d%% now (up to +10%%).".format(((UniformRules.fieldKitMultiplier(u) - 1) * 100).toInt()),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -232,15 +227,6 @@ fun UniformStudioScreen(game: GameState, contentPadding: PaddingValues, onChange
                 }
             }
         }
-    }
-    confirm?.let { (text, next) ->
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { confirm = null },
-            title = { Text("Break with tradition?") },
-            text = { com.example.ui.components.KeepBarsHidden(); Text(text) },
-            confirmButton = { TextButton(onClick = { onChange(next); confirm = null }) { Text("Issue the new piece") } },
-            dismissButton = { TextButton(onClick = { confirm = null }) { Text("Keep it") } }
-        )
     }
 }
 
@@ -273,25 +259,26 @@ private fun rankNote(r: CadetRank): String {
 private fun ScoreCard(game: GameState) {
     val u = game.uniform
     val extra = LocalAcademyColors.current
-    val year = game.academy.year
-    val score = UniformRules.regaliaScore(u, year)
-    val morale = UniformRules.moraleEffect(u, year)
+    val score = UniformRules.regaliaScore(game)
+    val morale = UniformRules.moraleEffect(game)
+    val counts = UniformRules.groupCounts(game)
     StoneCard(title = "Regalia", trailing = { Pill("Score $score / 100", extra.brass) }) {
-        val pieces = com.example.domain.model.ParadePiece.entries.sumOf { u.piece(it).smart }
-        val sets = UniformRules.completeSets(u).sumOf { it.bonus }
-        val trad = UniformRules.tradition(u, year)
-        val smart = UniformRules.paradeSmartness(u, year)
+        val smart = UniformRules.paradeSmartness(u, counts)
         StatBar("Smartness", smart / 70.0 * 100, suffix = "${smart.roundToInt()}/70")
-        Text("Pieces $pieces + sets $sets + tradition $trad = ${pieces + sets + trad} pts. Smartness counts from ${UniformRules.SMART_FLOOR} and is full at ${UniformRules.SMART_FLOOR + UniformRules.SMART_SPAN}. Each piece gains a tradition point a year, up to ${UniformRules.MAX_TRADITION}.",
+        Text("Each group's dress, weighted by how many cadets wear it: " +
+            RankGroup.entries.joinToString(" · ") { "${it.short} ${UniformRules.smartness(u.dress(it)).roundToInt()} (${counts[it] ?: 0})" } + ".",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(6.dp))
         val h = UniformRules.hierarchyParts(u)
         StatBar("Chain of cmd", h.total / 30.0 * 100, suffix = "${h.total.roundToInt()}/30")
         @Composable fun part(t: String, v: Double, hint: String) = Text("${if (v >= 10.0) "✓" else "·"} $t ${v.roundToInt()}/10${if (v < 10.0) " — $hint" else ""}",
             style = MaterialTheme.typography.bodySmall, color = if (v >= 10.0) extra.positive else MaterialTheme.colorScheme.onSurfaceVariant)
-        part("Each group at least as distinguished as the one below", h.stepsUp, "a group out-dresses the one above it")
-        part("Officers clearly marked", h.officersMarked, "give Officers and Corps Staff more pieces (4 distinction for full marks)")
-        part("Officers stand apart from NCOs", h.officersApart, "widen the gap between the officer and NCO groups")
+        part("No group dressed finer than the one above", h.stepsUp, "a group out-dresses the one above it")
+        part("Officers clearly marked", h.officersMarked, "give Officers and Corps Staff more regalia (4 distinction for full marks)")
+        part("Officers stand apart from NCOs", h.officersApart, "dress the officer groups finer than the NCOs")
+        val her = UniformRules.heritage(game)
+        if (her > 0) Text("Heritage: ${"%.1f".format(her)} founders' pieces per cadet. Honor +${"%.1f".format(UniformRules.heritageHonor(game))}, inspections +${"%.1f".format(UniformRules.heritageShowing(game))}.",
+            style = MaterialTheme.typography.bodySmall, color = extra.brass, modifier = Modifier.padding(top = 4.dp))
         Spacer(Modifier.height(6.dp))
         Text("Counts for a fifth of the Midterm Inspection. Corps morale ${if (morale >= 0) "+" else ""}${"%.1f".format(morale)}.",
             style = MaterialTheme.typography.bodySmall, color = if (morale >= 0) extra.positive else extra.warning)
@@ -304,19 +291,22 @@ private fun ScoreCard(game: GameState) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun <T : UniformOption> OptionGroup(label: String, options: List<T>, selected: T, qmTier: Int, points: (T) -> String? = { null }, onPick: (T) -> Unit) {
+private fun <T : UniformOption> OptionGroup(label: String, options: List<T>, selected: T, qmTier: Int, heritageTier: Int, points: (T) -> String? = { null }, onPick: (T) -> Unit) {
     SectionLabel(label)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         options.forEach { o ->
             val need = UniformRules.qmTierFor(o)
-            val locked = need > qmTier
+            val needHeritage = UniformRules.heritageTierFor(o)
+            val locked = need > qmTier || needHeritage > heritageTier
             FilterChip(
                 selected = o == selected,
                 onClick = { onPick(o) },
                 enabled = !locked,
                 leadingIcon = if (locked) ({ androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Filled.Lock, contentDescription = "Locked", modifier = Modifier.padding(0.dp)) }) else null,
                 label = {
-                    val parts = listOfNotNull(o.title, if (locked) "QM Tier $need" else if (o.cost > 0) "${o.cost}/wk" else null, points(o))
+                    val parts = listOfNotNull(o.title,
+                        if (needHeritage > heritageTier) "Heritage Hall Tier $needHeritage" else if (need > qmTier) "QM Tier $need" else if (o.cost > 0) "${o.cost}/wk" else null,
+                        points(o))
                     Text(parts.joinToString(" · "))
                 }
             )
